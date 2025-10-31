@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -25,7 +25,7 @@ namespace QLTN.Forms
         private void LoadWpfControl()
         {
             // For now, just show a message instead of WPF control
-            ShowMessage("Người thuê - WPF Control sẽ được tích hợp sau");
+            ShowMessage("Ng╞░ß╗¥i thu├¬ - WPF Control sß║╜ ─æ╞░ß╗úc t├¡ch hß╗úp sau");
         }
 
         public void LoadFormIntoMainPanel(Form form)
@@ -45,7 +45,7 @@ namespace QLTN.Forms
 
         private void SetupForm()
         {
-            Text = "Hệ thống QLTN - Trang chính";
+            Text = "Hß╗ç thß╗æng QLTN - Trang ch├¡nh";
             Size = TargetFormSize;
             MinimumSize = TargetFormSize;
             StartPosition = FormStartPosition.CenterScreen;
@@ -89,10 +89,10 @@ namespace QLTN.Forms
                 Padding = new Padding(20, 15, 20, 15)
             };
 
-            // Tiêu đề lớn
+            // Ti├¬u ─æß╗ü lß╗¢n
             Label lblTitle = new Label
             {
-                Text = "Đang xem:",
+                Text = "─Éang xem:",
                 Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold),
                 ForeColor = Color.FromArgb(60, 60, 60),
                 AutoSize = true,
@@ -101,10 +101,10 @@ namespace QLTN.Forms
             };
             topPanel.Controls.Add(lblTitle);
 
-            // Tên nhà
+            // T├¬n nh├á
             Label lblHouseName = new Label
             {
-                Text = "Nhà A",
+                Text = "Nh├á A",
                 Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold),
                 ForeColor = Color.FromArgb(80, 80, 200),
                 AutoSize = true,
@@ -114,10 +114,10 @@ namespace QLTN.Forms
             };
             topPanel.Controls.Add(lblHouseName);
 
-            // Địa chỉ
+            // ─Éß╗ïa chß╗ë
             Label lblAddress = new Label
             {
-                Text = "19 Nguyễn Thị Thập, Q7",
+                Text = "19 Nguyß╗àn Thß╗ï Thß║¡p, Q7",
                 Font = new Font("Segoe UI", 10, FontStyle.Regular),
                 ForeColor = Color.Gray,
                 AutoSize = true,
@@ -127,7 +127,7 @@ namespace QLTN.Forms
             };
             topPanel.Controls.Add(lblAddress);
 
-            // ComboBox chọn nhà
+            // ComboBox chß╗ìn nh├á
             ComboBox cbHouse = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
@@ -138,10 +138,10 @@ namespace QLTN.Forms
                 Name = "cbHouse",
                 BackColor = Color.White
             };
-            cbHouse.Items.AddRange(new string[] { "Nhà A", "Nhà B", "Nhà C" });
+            cbHouse.Items.AddRange(new string[] { "Nh├á A", "Nh├á B", "Nh├á C" });
             cbHouse.SelectedIndex = 0;
 
-            // Sự kiện chọn nhà
+            // Sß╗▒ kiß╗çn chß╗ìn nh├á
             cbHouse.SelectedIndexChanged += (s, e) =>
             {
                 var name = cbHouse.SelectedItem.ToString();
@@ -150,17 +150,17 @@ namespace QLTN.Forms
                 string address;
                 switch (name)
                 {
-                    case "Nhà A":
-                        address = "19 Nguyễn Thị Thập, Q7";
+                    case "Nh├á A":
+                        address = "19 Nguyß╗àn Thß╗ï Thß║¡p, Q7";
                         break;
-                    case "Nhà B":
-                        address = "52 Cộng Hòa, Tân Bình";
+                    case "Nh├á B":
+                        address = "52 Cß╗Öng H├▓a, T├ón B├¼nh";
                         break;
-                    case "Nhà C":
+                    case "Nh├á C":
                         address = "10 Pasteur, Q1";
                         break;
                     default:
-                        address = "Không rõ địa chỉ";
+                        address = "Kh├┤ng r├╡ ─æß╗ïa chß╗ë";
                         break;
                 }
 
@@ -182,15 +182,15 @@ namespace QLTN.Forms
 
             AuthNavigationManager.Initialize(mainPanel);
 
-            AddSidebarButton("\uf15c", "Trang Chủ", (s, e) => ShowMessage("Trang Chủ"));
-            AddSidebarButton("\uf52b", "Nhà && Phòng", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
-            AddSidebarButton("\uf0c0", "Người thuê", (s, e) => LoadFormTenant());
-            AddSidebarButton("\uf15c", "Hợp đồng", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
-            AddSidebarButton("\uf15c", "Quản lý phương tiện", (s, e) => ShowMessage("Quản lý phương tiện"));
-            AddSidebarButton("\uf555", "Tài chính", (s, e) => ShowMessage("Tài chính"));
-            AddSidebarButton("\uf53a", "Thanh Toán", (s, e) => ShowMessage("Thanh Toán"));
-            AddSidebarButton("\uf201", "Báo cáo && Thống kê", (s, e) => ShowMessage("Báo cáo & Thống kê"));
-            AddSidebarButton("\uf071", "Quản lý sự cố", (s, e) => ShowMessage("Quản lý sự cố"));
+            AddSidebarButton("\uf15c", "Trang Chß╗º", (s, e) => ShowMessage("Trang Chß╗º"));
+            AddSidebarButton("\uf52b", "Nh├á && Ph├▓ng", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
+            AddSidebarButton("\uf0c0", "Ng╞░ß╗¥i thu├¬", (s, e) => LoadFormTenant());
+            AddSidebarButton("\uf15c", "Hß╗úp ─æß╗ông", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
+            AddSidebarButton("\uf15c", "Quß║ún l├╜ ph╞░╞íng tiß╗çn", (s, e) => ShowMessage("Quß║ún l├╜ ph╞░╞íng tiß╗çn"));
+            AddSidebarButton("\uf555", "T├ái ch├¡nh", (s, e) => ShowMessage("T├ái ch├¡nh"));
+            AddSidebarButton("\uf53a", "Thanh To├ín", (s, e) => ShowMessage("Thanh To├ín"));
+            AddSidebarButton("\uf201", "B├ío c├ío && Thß╗æng k├¬", (s, e) => ShowMessage("B├ío c├ío & Thß╗æng k├¬"));
+            AddSidebarButton("\uf071", "Quß║ún l├╜ sß╗▒ cß╗æ", (s, e) => ShowMessage("Quß║ún l├╜ sß╗▒ cß╗æ"));
             AddSidebarButton("\uf007", "Accounts", (s, e) => Application.Exit());
 
         }
@@ -297,7 +297,7 @@ namespace QLTN.Forms
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1024, 576);
             Name = "FormMainSystem";
-            Text = "Hệ thống QLTN";
+            Text = "Hß╗ç thß╗æng QLTN";
             ResumeLayout(false);
         }
 

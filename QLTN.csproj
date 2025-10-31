@@ -74,6 +74,7 @@
     <Compile Include="API\N8n\N8nVietQRClient.cs" />
     <Compile Include="API\VietQR\VietQRApiClient.cs" />
     <Compile Include="Database\DatabaseConnection.cs" />
+    <Compile Include="Controls\HouseContextHeader.cs" />
     <Compile Include="Controls\LargeRadioButton.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -88,6 +89,7 @@
     </Compile>
     <Compile Include="Forms\AuthNavigationManager.cs" />
     <Compile Include="Forms\IAuthView.cs" />
+    <Compile Include="Forms\IHouseAware.cs" />
     <Compile Include="Forms\LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -136,6 +138,12 @@
     <Compile Include="Forms\FormAddTenant.Designer.cs">
       <DependentUpon>FormAddTenant.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\FormAddContract.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormAddContract.Designer.cs">
+      <DependentUpon>FormAddContract.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\FormRoom.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -156,6 +164,18 @@
     </Compile>
     <Compile Include="Forms\FormRoomDetail.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormContract.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormContract.Designer.cs">
+      <DependentUpon>FormContract.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FormEditContract.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormEditContract.Designer.cs">
+      <DependentUpon>FormEditContract.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\MainDashboardForm.cs">
       <SubType>Form</SubType>
@@ -216,6 +236,10 @@
     <Compile Include="Models\House.cs" />
     <Compile Include="Models\Room.cs" />
     <Compile Include="Models\Tenant.cs" />
+    <Compile Include="Models\Contract.cs" />
+    <Compile Include="Models\ContractFilter.cs" />
+    <Compile Include="Models\ContractListItem.cs" />
+    <Compile Include="Models\ContractQueryResult.cs" />
     <Compile Include="Services\EmailVerificationService.cs" />
     <Compile Include="Services\AuditLogger.cs" />
     <Compile Include="Services\ApplicationManager.cs" />
@@ -223,9 +247,11 @@
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\PaymentService.cs" />
     <Compile Include="Services\VietQRBankService.cs" />
+    <Compile Include="Services\HouseSelectionManager.cs" />
     <Compile Include="Services\HouseService.cs" />
     <Compile Include="Services\RoomService.cs" />
     <Compile Include="Services\TenantService.cs" />
+    <Compile Include="Services\ContractService.cs" />
     <Compile Include="Services\ContractMonitorService.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -255,6 +281,15 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormInfRoom.resx">
       <DependentUpon>FormInfRoom.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FormContract.resx">
+      <DependentUpon>FormContract.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FormAddContract.resx">
+      <DependentUpon>FormAddContract.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FormEditContract.resx">
+      <DependentUpon>FormEditContract.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormMainSystem.resx">
       <DependentUpon>FormMainSystem.cs</DependentUpon>

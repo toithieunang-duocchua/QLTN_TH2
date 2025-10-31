@@ -1,4 +1,4 @@
-using System.Windows.Forms;
+﻿using System.Windows.Forms;
 using Guna.UI2.WinForms;
 
 namespace QLTN.Forms
@@ -61,7 +61,7 @@ namespace QLTN.Forms
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new System.Drawing.Size(222, 50);
             this.lblTitle.TabIndex = 0;
-            this.lblTitle.Text = "Quản lý nhà";
+            this.lblTitle.Text = "Quß║ún l├╜ nh├á";
             // 
             // btnAddHouse
             // 
@@ -78,7 +78,7 @@ namespace QLTN.Forms
             this.btnAddHouse.Name = "btnAddHouse";
             this.btnAddHouse.Size = new System.Drawing.Size(140, 50);
             this.btnAddHouse.TabIndex = 2;
-            this.btnAddHouse.Text = "+ Thêm nhà";
+            this.btnAddHouse.Text = "+ Th├¬m nh├á";
             // 
             // lblSubtitle
             // 
@@ -89,7 +89,7 @@ namespace QLTN.Forms
             this.lblSubtitle.Name = "lblSubtitle";
             this.lblSubtitle.Size = new System.Drawing.Size(256, 23);
             this.lblSubtitle.TabIndex = 1;
-            this.lblSubtitle.Text = "Quản lý danh sách căn nhà hiện có";
+            this.lblSubtitle.Text = "Quß║ún l├╜ danh s├ích c─ân nh├á hiß╗çn c├│";
             // 
             // panelContent
             // 
@@ -135,7 +135,7 @@ namespace QLTN.Forms
             this.lblEmptyState.Name = "lblEmptyState";
             this.lblEmptyState.Size = new System.Drawing.Size(920, 460);
             this.lblEmptyState.TabIndex = 1;
-            this.lblEmptyState.Text = "Chưa có căn nhà nào.";
+            this.lblEmptyState.Text = "Ch╞░a c├│ c─ân nh├á n├áo.";
             this.lblEmptyState.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.lblEmptyState.Visible = false;
             // 
@@ -151,7 +151,7 @@ namespace QLTN.Forms
             this.MinimumSize = new System.Drawing.Size(840, 560);
             this.Name = "FormHouseManagement";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Quản lý nhà";
+            this.Text = "Quß║ún l├╜ nh├á";
             this.panelHeader.ResumeLayout(false);
             this.panelHeader.PerformLayout();
             this.panelContent.ResumeLayout(false);

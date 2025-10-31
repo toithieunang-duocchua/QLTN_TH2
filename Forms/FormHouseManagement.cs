@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Guna.UI2.WinForms;
 using QLTN.Models;
@@ -10,79 +10,109 @@ using QLTN.Services;
 
 namespace QLTN.Forms
 {
-    public partial class FormHouseManagement : Form
+    public partial class FormHouseManagement : Form, IHouseAware
     {
         private readonly HouseService houseService = new HouseService();
-        private IReadOnlyList<House> currentHouses = Array.Empty<House>();
+        private IReadOnlyList<House> houses = Array.Empty<House>();
+        private House selectedHouse;
+
+        private const int MinCardWidth = 420;
+        private const int ColumnSpacing = 16;
 
         public FormHouseManagement()
         {
             InitializeComponent();
-            ApplyCustomStyling();
+            ConfigureLayout();
             HookEvents();
+            HouseSelectionManager.Register(this, this);
         }
 
-        private void HookEvents()
-        {
-            Load += FormHouseManagement_Load;
-            btnAddHouse.Click += BtnAddHouse_Click;
-            Resize += FormHouseManagement_Resize;
-        }
-
-        private void FormHouseManagement_Load(object sender, EventArgs e)
-        {
-            RefreshHouseList();
-        }
-
-        private void ApplyCustomStyling()
+        private void ConfigureLayout()
         {
             DoubleBuffered = true;
             EnableDoubleBuffering(flowLayoutHouses);
             EnableDoubleBuffering(panelHouseList);
 
-            BackColor = Color.White;
-            flowLayoutHouses.WrapContents = false;
+            flowLayoutHouses.WrapContents = true;
             flowLayoutHouses.AutoScroll = true;
-            flowLayoutHouses.FlowDirection = FlowDirection.TopDown;
-            flowLayoutHouses.Padding = new Padding(5, 5, 5, 5);
+            flowLayoutHouses.AutoScrollMargin = new Size(0, 16);
+            flowLayoutHouses.FlowDirection = FlowDirection.LeftToRight;
+            flowLayoutHouses.Padding = new Padding(16);
             flowLayoutHouses.Margin = new Padding(0);
+            flowLayoutHouses.ControlAdded += (_, __) => HideHouseScrollBars();
+            flowLayoutHouses.ControlRemoved += (_, __) => HideHouseScrollBars();
+            flowLayoutHouses.SizeChanged += (_, __) => HideHouseScrollBars();
+            flowLayoutHouses.HandleCreated += (_, __) => HideHouseScrollBars();
 
             lblEmptyState.Visible = false;
-            lblEmptyState.Text = "Chua co can nha nao. Nhan \"Them nha\" de bat dau.";
             lblEmptyState.TextAlign = ContentAlignment.MiddleCenter;
-            lblEmptyState.ForeColor = Color.FromArgb(120, 120, 120);
+            lblEmptyState.Text = "Chưa có căn nhà nào. Nhấn \"Thêm nhà\" để bắt đầu.";
+        }
+
+        private void HookEvents()
+        {
+            Load += (_, __) => RefreshHouseList();
+            btnAddHouse.Click += BtnAddHouse_Click;
+            Resize += (_, __) => UpdateCardWidths();
+        }
+
+        private void BtnAddHouse_Click(object sender, EventArgs e)
+        {
+            using (FormAddHouse form = new FormAddHouse())
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    RefreshHouseList();
+                    HouseSelectionManager.NotifyHouseListChanged();
+                }
+            }
         }
 
         private void RefreshHouseList()
         {
             try
             {
-                currentHouses = houseService.GetAllHouses();
+                houses = houseService.GetAllHouses();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Khong the tai danh sach nha.\nChi tiet: {ex.Message}", "Loi",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                MessageBox.Show(
+                    $"Không thể tải danh sách nhà.{Environment.NewLine}Chi tiết: {ex.Message}",
+                    "Lỗi dữ liệu",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                houses = Array.Empty<House>();
             }
+
+            IEnumerable<House> view = houses;
+            if (selectedHouse != null)
+            {
+                view = view.Where(h => h.Id == selectedHouse.Id);
+            }
+
+            List<House> houseCards = view.ToList();
 
             flowLayoutHouses.SuspendLayout();
             flowLayoutHouses.Controls.Clear();
 
-            if (currentHouses.Count == 0)
+            if (houseCards.Count == 0)
             {
                 lblEmptyState.Dock = DockStyle.Fill;
+                lblEmptyState.Text = houses.Count == 0
+                    ? "Chưa có căn nhà nào. Nhấn \"Thêm nhà\" để bắt đầu."
+                    : "Không tìm thấy căn nhà phù hợp với lựa chọn hiện tại.";
                 lblEmptyState.Visible = true;
                 if (!panelHouseList.Controls.Contains(lblEmptyState))
                 {
                     panelHouseList.Controls.Add(lblEmptyState);
-                    lblEmptyState.BringToFront();
                 }
+
+                lblEmptyState.BringToFront();
             }
             else
             {
                 lblEmptyState.Visible = false;
-                foreach (House house in currentHouses)
+                foreach (House house in houseCards)
                 {
                     flowLayoutHouses.Controls.Add(CreateHouseCard(house));
                 }
@@ -90,123 +120,152 @@ namespace QLTN.Forms
 
             flowLayoutHouses.ResumeLayout();
             UpdateCardWidths();
+            HideHouseScrollBars();
         }
 
         private Control CreateHouseCard(House house)
         {
             Guna2Panel card = new Guna2Panel
             {
-                Width = CalculateAvailableCardWidth(),
-                Height = 160,
-                BorderRadius = 16,
+                Width = MinCardWidth,
+                BorderRadius = 14,
                 FillColor = Color.White,
                 BorderThickness = 1,
-                BorderColor = Color.FromArgb(233, 236, 239),
-                Margin = new Padding(8),
-                ShadowDecoration = { Depth = 6, Enabled = true },
+                BorderColor = Color.FromArgb(229, 231, 235),
+                Margin = new Padding(0, 0, ColumnSpacing, ColumnSpacing),
                 Tag = house,
-                Name = $"cardHouse_{house.Id}"
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
+            card.ShadowDecoration.Enabled = true;
+            card.ShadowDecoration.Depth = 4;
 
-            card.MouseEnter += (s, _) => card.FillColor = Color.FromArgb(249, 250, 252);
-            card.MouseLeave += (s, _) => card.FillColor = Color.White;
+            card.MouseEnter += (_, __) => card.FillColor = Color.FromArgb(250, 250, 255);
+            card.MouseLeave += (_, __) => card.FillColor = Color.White;
 
             TableLayoutPanel layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 3,
-                Padding = new Padding(16, 14, 16, 14)
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64F));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36F));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            Label lblName = new Label
-            {
-                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chua dat ten)" : house.Name,
-                Font = new Font("Segoe UI Semibold", 12.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(45, 45, 60),
-                Dock = DockStyle.Fill,
-                AutoSize = true
-            };
-
-            FlowLayoutPanel actionPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                Padding = new Padding(0),
+                RowCount = 1,
+                Padding = new Padding(20, 18, 20, 18),
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink
             };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            Guna2Button btnDelete = CreateSecondaryButton("Xoa", Color.FromArgb(231, 76, 60), Color.White);
-            btnDelete.Tag = house;
-            btnDelete.Name = $"btnDeleteHouse_{house.Id}";
-            btnDelete.Click += (s, _) => DeleteHouse((House)((Guna2Button)s).Tag);
+            FlowLayoutPanel actionColumn = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0, 0, 24, 0)
+            };
 
-            Guna2Button btnEdit = CreateOutlineButton("Chinh sua");
+            Guna2Button btnRooms = CreatePrimaryButton("Xem phòng");
+            btnRooms.Tag = house;
+            btnRooms.Click += (_, __) => NavigateToRooms(house);
+
+            Guna2Button btnEdit = CreateOutlineButton("Chỉnh sửa");
             btnEdit.Tag = house;
-            btnEdit.Name = $"btnEditHouse_{house.Id}";
-            btnEdit.Click += (s, _) => OpenEditPopup((House)((Guna2Button)s).Tag);
+            btnEdit.Click += (_, __) => OpenEditPopup(house);
 
-            Guna2Button btnViewRooms = CreatePrimaryButton("Xem phong");
-            btnViewRooms.Tag = house;
-            btnViewRooms.Name = $"btnViewRooms_{house.Id}";
-            btnViewRooms.Click += (s, _) => NavigateToRooms((House)((Guna2Button)s).Tag);
+            Guna2Button btnDelete = CreateSecondaryButton("Xóa", Color.FromArgb(239, 68, 68), Color.White);
+            btnDelete.Tag = house;
+            btnDelete.Click += (_, __) => DeleteHouse(house);
 
-            actionPanel.Controls.Add(btnDelete);
-            actionPanel.Controls.Add(btnEdit);
-            actionPanel.Controls.Add(btnViewRooms);
+            actionColumn.Controls.Add(btnRooms);
+            actionColumn.Controls.Add(btnEdit);
+            actionColumn.Controls.Add(btnDelete);
+
+            TableLayoutPanel infoLayout = new TableLayoutPanel
+            {
+                ColumnCount = 1,
+                RowCount = 3,
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0)
+            };
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            Label lblName = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chưa đặt tên)" : house.Name,
+                Font = new Font("Segoe UI Semibold", 13F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(31, 41, 55),
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 6)
+            };
 
             Label lblAddress = new Label
             {
-                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chua cap nhat dia chi" : house.Address,
-                Font = new Font("Segoe UI", 10.25F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(109, 109, 128),
+                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chưa cập nhật địa chỉ." : house.Address,
+                Font = new Font("Segoe UI", 10.4F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 AutoEllipsis = true,
                 Dock = DockStyle.Fill,
-                Margin = new Padding(0, 10, 0, 4)
+                Margin = new Padding(0, 0, 0, 6)
             };
 
-            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m2" : "Chua ro dien tich";
-            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tang" : "Chua ro so tang";
-            string roomPart = $"{house.RoomCount} phong";
+            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m2" : "Chưa rõ diện tích";
+            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tầng" : "Chưa rõ số tầng";
+            string roomPart = house.RoomCount > 0 ? $"Tổng {house.RoomCount} phòng" : "Chưa có phòng";
 
             Label lblMeta = new Label
             {
-                Text = $"{areaPart} - {floorPart} - {roomPart}",
+                Text = $"{areaPart} | {floorPart} | {roomPart}",
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Italic),
-                ForeColor = Color.FromArgb(140, 140, 155),
-                Dock = DockStyle.Fill,
+                ForeColor = Color.FromArgb(148, 163, 184),
                 AutoEllipsis = true,
-                Margin = new Padding(0, 4, 0, 0)
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0)
             };
 
-            layout.Controls.Add(lblName, 0, 0);
-            layout.Controls.Add(actionPanel, 1, 0);
-            layout.Controls.Add(lblAddress, 0, 1);
-            layout.SetColumnSpan(lblAddress, 2);
-            layout.Controls.Add(lblMeta, 0, 2);
-            layout.SetColumnSpan(lblMeta, 2);
+            infoLayout.Controls.Add(lblName, 0, 0);
+            infoLayout.Controls.Add(lblAddress, 0, 1);
+            infoLayout.Controls.Add(lblMeta, 0, 2);
+
+            layout.Controls.Add(actionColumn, 0, 0);
+            layout.Controls.Add(infoLayout, 1, 0);
 
             card.Controls.Add(layout);
+
+            void AdjustButtonWidths()
+            {
+                int targetWidth = Math.Max(150, Math.Min(230, card.Width / 4));
+                int index = 0;
+                foreach (Guna2Button button in actionColumn.Controls.OfType<Guna2Button>())
+                {
+                    button.Width = targetWidth;
+                    button.Margin = index == 0 ? new Padding(0, 0, 0, 10) : new Padding(0, 10, 0, 0);
+                    index++;
+                }
+            }
+
+            card.SizeChanged += (_, __) => AdjustButtonWidths();
+            AdjustButtonWidths();
+
             return card;
         }
+
         private static Guna2Button CreatePrimaryButton(string text)
         {
             return new Guna2Button
             {
                 Text = text,
                 BorderRadius = 10,
-                FillColor = Color.FromArgb(76, 132, 255),
+                FillColor = Color.FromArgb(59, 130, 246),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI Semibold", 9.5F),
-                Margin = new Padding(6, 0, 0, 0),
-                Size = new Size(120, 36)
+                Height = 36,
+                Margin = new Padding(0),
+                Cursor = Cursors.Hand
             };
         }
 
@@ -217,12 +276,13 @@ namespace QLTN.Forms
                 Text = text,
                 BorderRadius = 10,
                 FillColor = Color.White,
-                BorderColor = Color.FromArgb(210, 210, 210),
+                BorderColor = Color.FromArgb(209, 213, 219),
                 BorderThickness = 1,
-                ForeColor = Color.FromArgb(55, 55, 70),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                Margin = new Padding(6, 0, 0, 0),
-                Size = new Size(120, 36)
+                ForeColor = Color.FromArgb(55, 65, 81),
+                Font = new Font("Segoe UI Semibold", 9.5F),
+                Height = 36,
+                Margin = new Padding(0),
+                Cursor = Cursors.Hand
             };
         }
 
@@ -235,29 +295,20 @@ namespace QLTN.Forms
                 FillColor = fillColor,
                 ForeColor = foreColor,
                 Font = new Font("Segoe UI Semibold", 9.5F),
-                Margin = new Padding(6, 0, 0, 0),
-                Size = new Size(110, 36)
+                Height = 36,
+                Margin = new Padding(0),
+                Cursor = Cursors.Hand
             };
-        }
-
-        private void BtnAddHouse_Click(object sender, EventArgs e)
-        {
-            using (FormAddHouse addHouseForm = new FormAddHouse())
-            {
-                if (addHouseForm.ShowDialog(this) == DialogResult.OK)
-                {
-                    RefreshHouseList();
-                }
-            }
         }
 
         private void OpenEditPopup(House house)
         {
-            using (FormEditHousePopup editPopup = new FormEditHousePopup(house))
+            using (FormEditHousePopup form = new FormEditHousePopup(house))
             {
-                if (editPopup.ShowDialog(this) == DialogResult.OK)
+                if (form.ShowDialog(this) == DialogResult.OK)
                 {
                     RefreshHouseList();
+                    HouseSelectionManager.NotifyHouseListChanged();
                 }
             }
         }
@@ -270,6 +321,8 @@ namespace QLTN.Forms
                 return;
             }
 
+            HouseSelectionManager.SetSelectedHouse(house);
+
             FormRoom formRoom = new FormRoom(house)
             {
                 TopLevel = false,
@@ -280,11 +333,11 @@ namespace QLTN.Forms
             mainForm.LoadFormIntoMainPanel(formRoom);
         }
 
-                private void DeleteHouse(House house)
+        private void DeleteHouse(House house)
         {
             DialogResult confirm = MessageBox.Show(
-                $"Ban co chac chan muon xoa nha \"{house.Name}\"?\nMoi phong va du lieu lien quan se bi xoa theo.",
-                "Xac nhan xoa",
+                $"Bạn có chắc chắn muốn xóa nhà \"{house.Name}\"?{Environment.NewLine}Mọi phòng và dữ liệu liên quan sẽ bị xóa theo.",
+                "Xác nhận xóa",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
 
@@ -298,54 +351,90 @@ namespace QLTN.Forms
                 bool deleted = houseService.DeleteHouse(house.Id);
                 if (!deleted)
                 {
-                    MessageBox.Show("Khong tim thay can nha de xoa.", "Thong bao", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(
+                        "Không tìm thấy căn nhà để xóa.",
+                        "Thông báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Khong the xoa nha.\nChi tiet: {ex.Message}", "Loi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(
+                    $"Không thể xóa nhà.{Environment.NewLine}Chi tiết: {ex.Message}",
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
                 return;
             }
 
             RefreshHouseList();
-        }
-
-        private void FormHouseManagement_Resize(object sender, EventArgs e)
-        {
-            UpdateCardWidths();
+            HouseSelectionManager.NotifyHouseListChanged();
         }
 
         private void UpdateCardWidths()
         {
-            int availableWidth = CalculateAvailableCardWidth();
-            flowLayoutHouses.SuspendLayout();
-            foreach (Control ctrl in flowLayoutHouses.Controls)
-            {
-                if (ctrl is Guna2Panel panel)
-                {
-                    if (panel.Width != availableWidth)
-                    {
-                        panel.Width = availableWidth;
-                    }
-                }
-            }
-            flowLayoutHouses.ResumeLayout();
-        }
-
-        private int CalculateAvailableCardWidth()
-        {
-            int width = flowLayoutHouses.ClientSize.Width - flowLayoutHouses.Padding.Horizontal;
+            int availableWidth = flowLayoutHouses.ClientSize.Width - flowLayoutHouses.Padding.Horizontal;
 
             if (flowLayoutHouses.VerticalScroll.Visible)
             {
-                width -= SystemInformation.VerticalScrollBarWidth;
+                availableWidth -= SystemInformation.VerticalScrollBarWidth;
             }
 
-            // Subtract card horizontal margins (Padding(8) => 16px total).
-            width -= 16;
+            availableWidth = Math.Max(availableWidth, MinCardWidth);
+            int columns = DetermineColumnCount(availableWidth);
+            int spacing = ColumnSpacing * (columns - 1);
+            int targetWidth = Math.Max(MinCardWidth, (availableWidth - spacing) / columns);
 
-            return Math.Max(width, 240);
+            flowLayoutHouses.SuspendLayout();
+            int index = 0;
+            foreach (Control control in flowLayoutHouses.Controls)
+            {
+                if (control is Guna2Panel panel)
+                {
+                    if (panel.Width != targetWidth)
+                    {
+                        panel.Width = targetWidth;
+                    }
+
+                    int columnIndex = index % columns;
+                    panel.Margin = columnIndex == columns - 1
+                        ? new Padding(0, 0, 0, ColumnSpacing)
+                        : new Padding(0, 0, ColumnSpacing, ColumnSpacing);
+
+                    index++;
+                }
+            }
+            flowLayoutHouses.ResumeLayout();
+            HideHouseScrollBars();
         }
+
+        private int DetermineColumnCount(int availableWidth)
+        {
+            if (availableWidth >= (MinCardWidth * 2) + ColumnSpacing)
+            {
+                return 2;
+            }
+
+            return 1;
+        }
+
+        private void HideHouseScrollBars()
+        {
+            if (!flowLayoutHouses.IsHandleCreated)
+            {
+                return;
+            }
+
+            ShowScrollBar(flowLayoutHouses.Handle, SB_HORZ, false);
+            ShowScrollBar(flowLayoutHouses.Handle, SB_VERT, false);
+        }
+
+        private const int SB_HORZ = 0;
+        private const int SB_VERT = 1;
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowScrollBar(IntPtr hWnd, int wBar, bool bShow);
 
         private static void EnableDoubleBuffering(Control control)
         {
@@ -354,20 +443,22 @@ namespace QLTN.Forms
                 return;
             }
 
-            PropertyInfo doubleBufferedProperty = control.GetType()
-                .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
+            System.Reflection.PropertyInfo property = control.GetType()
+                .GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            property?.SetValue(control, true, null);
+        }
 
-            doubleBufferedProperty?.SetValue(control, true, null);
+        public bool WantsHouseListNotifications => true;
+
+        public void OnHouseChanged(House selectedHouse)
+        {
+            this.selectedHouse = selectedHouse;
+            RefreshHouseList();
+        }
+
+        public void OnHouseListChanged()
+        {
+            RefreshHouseList();
         }
     }
 }
-
-
-
-
-
-
-
-
-
-

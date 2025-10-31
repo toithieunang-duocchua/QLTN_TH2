@@ -26,15 +26,18 @@ SELECT nt.id,
        nt.ngaySinh,
        nt.gioiTinh,
        nt.diaChiThuongTru,
-       nt.ghiChu,
+       nt.ghiChu AS tenantNote,
        nt.ngayTao,
        nt.ngayCapNhat,
-       hdLatest.id AS ContractId,
+       hdLatest.id AS contractId,
        hdLatest.soHopDong,
        hdLatest.ngayBatDau,
        hdLatest.ngayKetThuc,
-       hdLatest.trangThai,
-       p.maPhong
+       hdLatest.trangThai AS contractStatus,
+       p.maPhong,
+       c.id AS houseId,
+       c.tenNha AS houseName,
+       c.maNha AS houseCode
 FROM nguoithue AS nt
 OUTER APPLY (
     SELECT TOP 1 hd.id,
@@ -48,6 +51,7 @@ OUTER APPLY (
     ORDER BY hd.ngayBatDau DESC, hd.id DESC
 ) AS hdLatest
 LEFT JOIN phong AS p ON p.id = hdLatest.idPhong
+LEFT JOIN cannha AS c ON c.id = p.idCanNha
 ORDER BY nt.hoTen";
 
             DataTable table = DatabaseConnection.Instance.ExecuteQuery(query);
@@ -391,16 +395,19 @@ WHERE id = @Id";
                 DateOfBirth = row.Field<DateTime?>("ngaySinh"),
                 Gender = row.Field<string>("gioiTinh") ?? string.Empty,
                 PermanentAddress = row.Field<string>("diaChiThuongTru") ?? string.Empty,
-                Notes = row.Field<string>("ghiChu") ?? string.Empty,
+                Notes = row.Field<string>("tenantNote") ?? string.Empty,
                 CreatedAt = row.Field<DateTime>("ngayTao"),
                 UpdatedAt = row.Field<DateTime?>("ngayCapNhat"),
                 ContractId = row.Field<int?>("ContractId"),
                 ContractNumber = row.Field<string>("soHopDong") ?? string.Empty,
                 ContractStart = row.Field<DateTime?>("ngayBatDau"),
                 ContractEnd = row.Field<DateTime?>("ngayKetThuc"),
-                ContractStatus = row.Field<string>("trangThai") ?? string.Empty,
+                ContractStatus = row.Field<string>("contractStatus") ?? string.Empty,
                 RoomCode = row.Field<string>("maPhong") ?? string.Empty,
-                FingerprintStatus = row.Field<string>("ghiChu") ?? string.Empty
+                FingerprintStatus = string.Empty,
+                HouseId = row.Field<int?>("houseId"),
+                HouseName = row.Field<string>("houseName") ?? string.Empty,
+                HouseCode = row.Field<string>("houseCode") ?? string.Empty
             };
         }
 

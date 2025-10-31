@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -420,7 +420,7 @@ namespace QLTN.Forms
                 if (qrPreviewLinkLabel.Tag is string link && !string.IsNullOrWhiteSpace(link))
                 {
                     Clipboard.SetText(link);
-                    MessageBox.Show("Đã sao chép link VietQR vào clipboard.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("─É├ú sao ch├⌐p link VietQR v├áo clipboard.", "Th├┤ng b├ío", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             };
             infoPanel.Controls.Add(qrPreviewLinkLabel);
@@ -492,16 +492,16 @@ namespace QLTN.Forms
                     if (configForm.ShowDialog(this) == DialogResult.OK)
                     {
                         InitializeServices();
-                        MessageBox.Show("Cấu hình VietQR đã được cập nhật.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("Cß║Ñu h├¼nh VietQR ─æ├ú ─æ╞░ß╗úc cß║¡p nhß║¡t.", "Th├┤ng b├ío", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                 }
             };
             panel.Controls.Add(configButton);
 
-            Button exportButton = CreateSecondaryButton("Xuất báo cáo");
+            Button exportButton = CreateSecondaryButton("Xuß║Ñt b├ío c├ío");
             exportButton.Click += (_, __) =>
             {
-                MessageBox.Show("Báo cáo thanh toán sẽ được bổ sung trong phiên bản tiếp theo.", "Thông báo",
+                MessageBox.Show("B├ío c├ío thanh to├ín sß║╜ ─æ╞░ß╗úc bß╗ò sung trong phi├¬n bß║ún tiß║┐p theo.", "Th├┤ng b├ío",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             panel.Controls.Add(exportButton);
@@ -730,7 +730,7 @@ namespace QLTN.Forms
             {
                 var payments = await paymentService.GetPaymentsAsync();
                 
-                // Cập nhật DataTable
+                // Cß║¡p nhß║¡t DataTable
                 paymentsTable.Clear();
                 foreach (var payment in payments)
                 {
@@ -756,7 +756,7 @@ namespace QLTN.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Lỗi khi làm mới dữ liệu: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Lß╗ùi khi l├ám mß╗¢i dß╗» liß╗çu: {ex.Message}", "Lß╗ùi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -766,7 +766,7 @@ namespace QLTN.Forms
             {
                 if (paymentsGrid.SelectedRows.Count == 0)
                 {
-                    MessageBox.Show("Vui lòng chọn một kỳ thanh toán để tạo mã QR.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Vui l├▓ng chß╗ìn mß╗Öt kß╗│ thanh to├ín ─æß╗â tß║ío m├ú QR.", "Th├┤ng b├ío", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -778,24 +778,24 @@ namespace QLTN.Forms
                 var amount = Convert.ToDecimal(selectedRow.Cells["Amount"].Value);
                 var dueDate = Convert.ToDateTime(selectedRow.Cells["DueDate"].Value);
 
-                // Tạo PaymentInfo
+                // Tß║ío PaymentInfo
                 var paymentInfo = await paymentService.CreatePaymentQrAsync(
                     contractId, roomId, tenantName, period, amount, dueDate);
 
                 if (paymentInfo != null)
                 {
-                    MessageBox.Show("Đã tạo mã QR thành công!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("─É├ú tß║ío m├ú QR th├ánh c├┤ng!", "Th├ánh c├┤ng", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     
-                    // Cập nhật preview
+                    // Cß║¡p nhß║¡t preview
                     RenderPaymentPreview(paymentInfo);
                     
-                    // Refresh danh sách
+                    // Refresh danh s├ích
                     RefreshPaymentData();
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Lỗi khi tạo mã QR: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Lß╗ùi khi tß║ío m├ú QR: {ex.Message}", "Lß╗ùi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -805,7 +805,7 @@ namespace QLTN.Forms
 
             if (paymentInfo == null)
             {
-                qrPreviewStatusLabel.Text = "Không có dữ liệu VietQR.";
+                qrPreviewStatusLabel.Text = "Kh├┤ng c├│ dß╗» liß╗çu VietQR.";
                 qrPreviewInfoLabel.Text = string.Empty;
                 qrPreviewLinkLabel.Visible = false;
                 ClearQrPreviewImage();
@@ -815,11 +815,11 @@ namespace QLTN.Forms
             CultureInfo culture = CultureInfo.GetCultureInfo("vi-VN");
             qrPreviewStatusLabel.Text = $"QR cho hop dong {paymentInfo.ContractId}";
             qrPreviewInfoLabel.Text =
-                $"Khách: {paymentInfo.TenantName}\n" +
-                $"Phòng: {paymentInfo.RoomId}\n" +
-                $"Kỳ: {paymentInfo.Period}\n" +
-                $"Số tiền: {paymentInfo.Amount.ToString("C0", culture)}\n" +
-                $"Hạn thanh toán: {paymentInfo.DueDate:dd/MM/yyyy}";
+                $"Kh├ích: {paymentInfo.TenantName}\n" +
+                $"Ph├▓ng: {paymentInfo.RoomId}\n" +
+                $"Kß╗│: {paymentInfo.Period}\n" +
+                $"Sß╗æ tiß╗ün: {paymentInfo.Amount.ToString("C0", culture)}\n" +
+                $"Hß║ín thanh to├ín: {paymentInfo.DueDate:dd/MM/yyyy}";
 
             if (!string.IsNullOrWhiteSpace(paymentInfo.PaymentLink))
             {
@@ -874,7 +874,7 @@ namespace QLTN.Forms
         private void RecordPaymentButton_Click(object sender, EventArgs e)
         {
             MessageBox.Show("Tinh nang ghi nhan thanh toan se duoc bo sung trong cac ban cap nhat tiep theo.",
-                "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "Th├┤ng b├ío", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void InitializeComponent()

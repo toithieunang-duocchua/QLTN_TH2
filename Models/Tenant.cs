@@ -2,9 +2,6 @@ using System;
 
 namespace QLTN.Models
 {
-    /// <summary>
-    /// Mô tả một người thuê và thông tin hợp đồng chính đi kèm.
-    /// </summary>
     public sealed class Tenant
     {
         public int Id { get; set; }
@@ -27,5 +24,10 @@ namespace QLTN.Models
         public string ContractStatus { get; set; } = string.Empty;
         public string RoomCode { get; set; } = string.Empty;
         public string FingerprintStatus { get; set; } = string.Empty;
+
+        // House context
+        public int? HouseId { get; set; }
+        public string HouseName { get; set; } = string.Empty;
+        public string HouseCode { get; set; } = string.Empty;
     }
 }

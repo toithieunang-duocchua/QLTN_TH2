@@ -8,9 +8,10 @@ using QLTN.Services;
 
 namespace QLTN.Forms
 {
-    public partial class FormTenant : Form
+    public partial class FormTenant : Form, IHouseAware
     {
         private readonly TenantService tenantService = new TenantService();
+        private House selectedHouse;
         private readonly BindingSource tenantBindingSource = new BindingSource();
         private List<Tenant> tenants = new List<Tenant>();
 
@@ -18,6 +19,7 @@ namespace QLTN.Forms
         {
             InitializeComponent();
             ConfigureGrid();
+            HouseSelectionManager.Register(this, this);
             dataGridViewTenants.DataSource = tenantBindingSource;
             Load += FormTenant_Load;
         }
@@ -92,6 +94,11 @@ namespace QLTN.Forms
             string keyword = txtSearch.Text.Trim().ToLowerInvariant();
 
             IEnumerable<Tenant> filtered = tenants;
+            if (selectedHouse != null)
+            {
+                filtered = filtered.Where(t => t.HouseId == selectedHouse.Id);
+            }
+
             if (!string.IsNullOrEmpty(keyword))
             {
                 filtered = filtered.Where(t =>
@@ -272,5 +279,18 @@ namespace QLTN.Forms
                 e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             }
         }
+        public bool WantsHouseListNotifications => false;
+
+        public void OnHouseChanged(House selectedHouse)
+        {
+            this.selectedHouse = selectedHouse;
+            ApplyFilter();
+        }
+
+        public void OnHouseListChanged()
+        {
+            // Tenants reload automatically when switching house
+        }
+
     }
 }

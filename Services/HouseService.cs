@@ -16,7 +16,7 @@ namespace QLTN.Services
         public IReadOnlyList<House> GetAllHouses()
         {
             const string query = @"
-SELECT id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat
+SELECT id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat, streetAddress
 FROM cannha
 ORDER BY tenNha";
 
@@ -34,7 +34,7 @@ ORDER BY tenNha";
         public House GetHouseById(int id)
         {
             const string query = @"
-SELECT TOP 1 id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat
+SELECT TOP 1 id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat, streetAddress
 FROM cannha
 WHERE id = @Id";
 
@@ -52,7 +52,7 @@ WHERE id = @Id";
             }
 
             const string query = @"
-SELECT TOP 1 id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat
+SELECT TOP 1 id, maNha, tenNha, diaChi, dienTich, soTang, tongSoPhong, ghiChu, ngayTao, ngayCapNhat, streetAddress
 FROM cannha
 WHERE maNha = @Code";
 
@@ -106,6 +106,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
             house.Id = newId;
             house.Code = code;
             AuditLogger.LogHouseCreated(house.Id);
+            HouseSelectionManager.NotifyHouseListChanged();
             return newId;
         }
 
@@ -159,6 +160,7 @@ WHERE id = @Id";
             };
 
             DatabaseConnection.Instance.ExecuteNonQuery(query, parameters);
+            HouseSelectionManager.NotifyHouseListChanged();
         }
 
         public void UpdateRoomCountFromRooms(int houseId)
@@ -195,6 +197,7 @@ WHERE id = @HouseId";
             if (affected > 0)
             {
                 AuditLogger.LogActivity("Xoa nha", "cannha", houseId, $"HouseId={houseId}");
+                HouseSelectionManager.NotifyHouseListChanged();
             }
 
             return affected > 0;
@@ -240,7 +243,9 @@ WHERE idCanNha = @HouseId
                 Id = row.Field<int>("id"),
                 Code = row.Field<string>("maNha") ?? string.Empty,
                 Name = row.Field<string>("tenNha") ?? string.Empty,
-                Address = row.Field<string>("diaChi") ?? string.Empty,
+                Address = !string.IsNullOrWhiteSpace(row.Field<string>("streetAddress"))
+                    ? row.Field<string>("streetAddress")
+                    : row.Field<string>("diaChi") ?? string.Empty,
                 Area = row.IsNull("dienTich") ? null : (decimal?)Convert.ToDecimal(row["dienTich"]),
                 FloorCount = row.IsNull("soTang") ? null : (int?)Convert.ToInt32(row["soTang"]),
                 RoomCount = row.Field<int?>("tongSoPhong") ?? 0,

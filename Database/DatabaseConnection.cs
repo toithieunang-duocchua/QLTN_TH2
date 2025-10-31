@@ -12,7 +12,14 @@ namespace QLTN.Database
 
         private DatabaseConnection()
         {
-            connectionString = ConfigurationManager.ConnectionStrings["QLTNConnection"].ConnectionString;
+            var settings = ConfigurationManager.ConnectionStrings["QLTNConnection"];
+            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
+            {
+                throw new InvalidOperationException(
+                    "Chưa cấu hình chuỗi kết nối 'QLTNConnection' trong App.config. Vui lòng cập nhật App.config trước khi chạy ứng dụng.");
+            }
+
+            connectionString = settings.ConnectionString;
         }
 
         public static DatabaseConnection Instance

@@ -1,75 +1,101 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using QLTN.Controls;
 using QLTN.Services;
 
 namespace QLTN.Forms
 {
     public partial class FormMainSystem : ThemedForm
     {
-        private static readonly Size TargetFormSize = new Size(1024, 576);
-        string path = Path.Combine(Application.StartupPath, "Assets", "logo.png");
-
-        private Panel sidebar, mainPanel, topPanel;
+        private static new readonly Size DefaultMinimumSize = new Size(1024, 576);
         private readonly ContractMonitorService contractMonitor = new ContractMonitorService();
+        private readonly string logoPath = Path.Combine(Application.StartupPath, "Assets", "logo.png");
+
+        private Panel sidebar;
+        private Panel mainPanel;
+        private HouseContextHeader header;
+        private bool isFullScreen = false;
+        private FormWindowState previousWindowState;
+        private Rectangle previousBounds;
 
         public FormMainSystem()
         {
             InitializeComponent();
-            SetupForm();
-            LoadWpfControl();
+            ConfigureLayout();
+            LoadPlaceholderContent();
             contractMonitor.Start();
+
+            KeyPreview = true;
+            KeyDown += FormMainSystem_KeyDown;
         }
 
-        private void LoadWpfControl()
+        private void FormMainSystem_KeyDown(object sender, KeyEventArgs e)
         {
-            // For now, just show a message instead of WPF control
-            ShowMessage("Ng╞░ß╗¥i thu├¬ - WPF Control sß║╜ ─æ╞░ß╗úc t├¡ch hß╗úp sau");
+            if (e.KeyCode == Keys.F11)
+            {
+                ToggleFullScreen();
+                e.Handled = true;
+            }
         }
 
-        public void LoadFormIntoMainPanel(Form form)
+        private void ToggleFullScreen()
         {
-            // Clear existing controls
-            mainPanel.Controls.Clear();
+            if (!isFullScreen)
+            {
+                previousWindowState = WindowState;
+                previousBounds = Bounds;
 
-            // Set form properties for proper layout
-            form.TopLevel = false;
-            form.FormBorderStyle = FormBorderStyle.None;
-            form.Dock = DockStyle.Fill; // Fill the entire mainPanel
-            
-            // Add the form to mainPanel
-            mainPanel.Controls.Add(form);
-            form.Show();
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = Screen.FromControl(this).Bounds;
+                TopMost = true;
+                isFullScreen = true;
+            }
+            else
+            {
+                TopMost = false;
+                FormBorderStyle = FormBorderStyle.Sizable;
+                WindowState = previousWindowState;
+                if (previousWindowState == FormWindowState.Normal)
+                {
+                    Bounds = previousBounds;
+                }
+                isFullScreen = false;
+            }
         }
 
-        private void SetupForm()
+        private void ConfigureLayout()
         {
-            Text = "Hß╗ç thß╗æng QLTN - Trang ch├¡nh";
-            Size = TargetFormSize;
-            MinimumSize = TargetFormSize;
+            Text = "QLTN System - Home";
+            this.MinimumSize = DefaultMinimumSize;
+            this.Size = DefaultMinimumSize; // Default to 1024x576
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
-
+            // WindowState = FormWindowState.Normal; // Do not maximize by default
 
             sidebar = new Panel
             {
                 Dock = DockStyle.Left,
                 Width = 270,
-                BackColor = Color.White
+                BackColor = Color.White,
+                MinimumSize = new Size(200, 0)
             };
 
-
-            PictureBox logo = new PictureBox
+            if (File.Exists(logoPath))
             {
-                Image = Image.FromFile(path),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                Dock = DockStyle.Top,
-                Height = 100,
-                BackColor = Color.White
-            };
-            sidebar.Controls.Add(logo);
+                PictureBox logo = new PictureBox
+                {
+                    Image = Image.FromFile(logoPath),
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Dock = DockStyle.Top,
+                    Height = 110,
+                    BackColor = Color.White
+                };
+                sidebar.Controls.Add(logo);
+            }
 
             mainPanel = new Panel
             {
@@ -79,225 +105,175 @@ namespace QLTN.Forms
                 Padding = new Padding(0, 0, 0, 10)
             };
 
-
-            // ======= TOP PANEL =======
-            topPanel = new Panel
+            header = new HouseContextHeader
             {
                 Dock = DockStyle.Top,
-                Height = 90,
-                BackColor = Color.White,
-                Padding = new Padding(20, 15, 20, 15)
+                AllowAllOption = true,
+                ShowRoomStatistics = true,
+                Height = 60
             };
-
-            // Ti├¬u ─æß╗ü lß╗¢n
-            Label lblTitle = new Label
-            {
-                Text = "─Éang xem:",
-                Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold),
-                ForeColor = Color.FromArgb(60, 60, 60),
-                AutoSize = true,
-                Location = new Point(10, 10),
-                BackColor = Color.White
-            };
-            topPanel.Controls.Add(lblTitle);
-
-            // T├¬n nh├á
-            Label lblHouseName = new Label
-            {
-                Text = "Nh├á A",
-                Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold),
-                ForeColor = Color.FromArgb(80, 80, 200),
-                AutoSize = true,
-                Location = new Point(lblTitle.Right + 120, 10),
-                Name = "lblHouseName",
-                BackColor = Color.White
-            };
-            topPanel.Controls.Add(lblHouseName);
-
-            // ─Éß╗ïa chß╗ë
-            Label lblAddress = new Label
-            {
-                Text = "19 Nguyß╗àn Thß╗ï Thß║¡p, Q7",
-                Font = new Font("Segoe UI", 10, FontStyle.Regular),
-                ForeColor = Color.Gray,
-                AutoSize = true,
-                Location = new Point(15, 50),
-                Name = "lblAddress",
-                BackColor = Color.White
-            };
-            topPanel.Controls.Add(lblAddress);
-
-            // ComboBox chß╗ìn nh├á
-            ComboBox cbHouse = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 11),
-                Width = 200,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(topPanel.Width - 230, 25),
-                Name = "cbHouse",
-                BackColor = Color.White
-            };
-            cbHouse.Items.AddRange(new string[] { "Nh├á A", "Nh├á B", "Nh├á C" });
-            cbHouse.SelectedIndex = 0;
-
-            // Sß╗▒ kiß╗çn chß╗ìn nh├á
-            cbHouse.SelectedIndexChanged += (s, e) =>
-            {
-                var name = cbHouse.SelectedItem.ToString();
-                lblHouseName.Text = name;
-
-                string address;
-                switch (name)
-                {
-                    case "Nh├á A":
-                        address = "19 Nguyß╗àn Thß╗ï Thß║¡p, Q7";
-                        break;
-                    case "Nh├á B":
-                        address = "52 Cß╗Öng H├▓a, T├ón B├¼nh";
-                        break;
-                    case "Nh├á C":
-                        address = "10 Pasteur, Q1";
-                        break;
-                    default:
-                        address = "Kh├┤ng r├╡ ─æß╗ïa chß╗ë";
-                        break;
-                }
-
-                lblAddress.Text = address;
-            };
-
-            topPanel.Resize += (s, e) =>
-            {
-                cbHouse.Left = topPanel.Width - cbHouse.Width - 20;
-            };
-
-            topPanel.Controls.Add(cbHouse);
 
             Controls.Add(mainPanel);
-
-            Controls.Add(topPanel);
-
+            Controls.Add(header);
             Controls.Add(sidebar);
 
             AuthNavigationManager.Initialize(mainPanel);
 
-            AddSidebarButton("\uf15c", "Trang Chß╗º", (s, e) => ShowMessage("Trang Chß╗º"));
-            AddSidebarButton("\uf52b", "Nh├á && Ph├▓ng", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
-            AddSidebarButton("\uf0c0", "Ng╞░ß╗¥i thu├¬", (s, e) => LoadFormTenant());
-            AddSidebarButton("\uf15c", "Hß╗úp ─æß╗ông", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
-            AddSidebarButton("\uf15c", "Quß║ún l├╜ ph╞░╞íng tiß╗çn", (s, e) => ShowMessage("Quß║ún l├╜ ph╞░╞íng tiß╗çn"));
-            AddSidebarButton("\uf555", "T├ái ch├¡nh", (s, e) => ShowMessage("T├ái ch├¡nh"));
-            AddSidebarButton("\uf53a", "Thanh To├ín", (s, e) => ShowMessage("Thanh To├ín"));
-            AddSidebarButton("\uf201", "B├ío c├ío && Thß╗æng k├¬", (s, e) => ShowMessage("B├ío c├ío & Thß╗æng k├¬"));
-            AddSidebarButton("\uf071", "Quß║ún l├╜ sß╗▒ cß╗æ", (s, e) => ShowMessage("Quß║ún l├╜ sß╗▒ cß╗æ"));
-            AddSidebarButton("\uf007", "Accounts", (s, e) => Application.Exit());
+            AddSidebarButton("\uf015", "Home", (s, e) => ShowMessage("Home"));
+            AddSidebarButton("\uf52b", "Houses & Rooms", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
+            AddSidebarButton("\uf0c0", "Tenants", (s, e) => LoadFormTenant());
+            AddSidebarButton("\uf15c", "Contracts", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
+            AddSidebarButton("\uf207", "Vehicles", (s, e) => ShowMessage("Feature coming soon"));
+            AddSidebarButton("\uf555", "Finance", (s, e) => AuthNavigationManager.LoadWinForm<MainFinanceForm>());
+            AddSidebarButton("\uf53a", "Payments", (s, e) => AuthNavigationManager.LoadWinForm<FormPayment>());
+            AddSidebarButton("\uf201", "Reports & Stats", (s, e) => ShowMessage("Reports & statistics"));
+            AddSidebarButton("\uf071", "Incident Management", (s, e) => ShowMessage("Incident management"));
+            AddSidebarButton("\uf007", "Account", (s, e) => ShowMessage("Account information"));
+            AddSidebarButton("\uf2f5", "Sign Out", (s, e) => ApplicationManager.Logout());
 
+            Resize += FormMainSystem_Resize;
         }
 
-        private Panel AddSidebarButton(string icon, string txt, EventHandler onClick)
+        private void FormMainSystem_Resize(object sender, EventArgs e)
         {
-            Panel itemPanel = new Panel
+            if (Width < 1200)
+            {
+                sidebar.Width = 200;
+            }
+            else if (Width < 1600)
+            {
+                sidebar.Width = 250;
+            }
+            else
+            {
+                sidebar.Width = 270;
+            }
+        }
+
+        private Panel AddSidebarButton(string icon, string text, EventHandler onClick)
+        {
+            Panel container = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 45,
+                Height = 48,
                 BackColor = Color.White,
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
             };
 
-            // Icon
             Label lblIcon = new Label
             {
                 Text = icon,
-                Font = new Font("Font Awesome 7 Free Solid", 14, FontStyle.Regular),
+                Font = new Font("Font Awesome 6 Free Solid", 16, FontStyle.Regular),
                 Dock = DockStyle.Left,
-                Width = 45,
+                Width = 46,
                 TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = Color.FromArgb(71, 85, 105),
                 BackColor = Color.White
             };
 
-            // Text
             Label lblText = new Label
             {
-                Text = txt,
+                Text = text,
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(5, 0, 0, 0),
-                BackColor = Color.White
+                ForeColor = Color.FromArgb(30, 41, 59),
+                BackColor = Color.White,
+                Padding = new Padding(8, 0, 0, 0)
             };
 
-            // Hover effect
-            itemPanel.MouseEnter += (s, e) =>
+            container.MouseEnter += (_, __) =>
             {
-                itemPanel.BackColor = Color.FromArgb(254, 140, 27);
-                lblText.Font = new Font(lblText.Font, FontStyle.Bold);
+                container.BackColor = Color.FromArgb(240, 247, 255);
+                lblText.ForeColor = Color.FromArgb(37, 99, 235);
             };
 
-            itemPanel.MouseLeave += (s, e) =>
+            container.MouseLeave += (_, __) =>
             {
-                itemPanel.BackColor = Color.White;
-                lblText.Font = new Font(lblText.Font, FontStyle.Regular);
+                container.BackColor = Color.White;
+                lblText.ForeColor = Color.FromArgb(30, 41, 59);
             };
 
-            // Click event
-            itemPanel.Click += onClick;
+            container.Click += onClick;
             lblIcon.Click += onClick;
             lblText.Click += onClick;
 
-            itemPanel.Controls.Add(lblText);
-            itemPanel.Controls.Add(lblIcon);
-            sidebar.Controls.Add(itemPanel);
-            sidebar.Controls.SetChildIndex(itemPanel, 0);
+            container.Controls.Add(lblText);
+            container.Controls.Add(lblIcon);
+            sidebar.Controls.Add(container);
+            sidebar.Controls.SetChildIndex(container, 0);
 
-            return itemPanel;
+            return container;
         }
 
-        //Test0
-        private void ShowMessage(string msg)
+        private void LoadPlaceholderContent()
         {
-            if ((mainPanel) == null) return;
+            ShowMessage("Tenants - WPF control will be integrated later");
+        }
+
+        private void ShowMessage(string message)
+        {
+            if (mainPanel == null || mainPanel.IsDisposed)
+            {
+                return;
+            }
 
             mainPanel.Controls.Clear();
-
             Label lbl = new Label
             {
                 Dock = DockStyle.Fill,
-                Text = msg,
+                Text = message,
                 Font = new Font("Segoe UI", 20, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = Color.White
             };
-
             mainPanel.Controls.Add(lbl);
         }
 
         private void LoadFormTenant()
         {
-            if (mainPanel != null && !mainPanel.IsDisposed)
+            if (mainPanel == null || mainPanel.IsDisposed)
             {
-                FormTenant formTenant = new FormTenant();
-                formTenant.TopLevel = false;
-                formTenant.FormBorderStyle = FormBorderStyle.None;
-                formTenant.Dock = DockStyle.Fill;
-
-                mainPanel.Controls.Clear();
-                mainPanel.Controls.Add(formTenant);
-                formTenant.Show();
+                return;
             }
+
+            FormTenant form = new FormTenant
+            {
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                Dock = DockStyle.Fill
+            };
+
+            mainPanel.Controls.Clear();
+            mainPanel.Controls.Add(form);
+            form.Show();
+        }
+
+        public void LoadFormIntoMainPanel(Form form)
+        {
+            if (form == null)
+            {
+                return;
+            }
+
+            mainPanel.Controls.Clear();
+            form.TopLevel = false;
+            form.FormBorderStyle = FormBorderStyle.None;
+            form.Dock = DockStyle.Fill;
+            mainPanel.Controls.Add(form);
+            form.Show();
         }
 
         private void InitializeComponent()
         {
             SuspendLayout();
-            // 
-            // FormMainSystem
-            // 
             AutoScaleDimensions = new SizeF(6F, 13F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1024, 576);
             Name = "FormMainSystem";
-            Text = "Hß╗ç thß╗æng QLTN";
+            Text = "QLTN System";
             ResumeLayout(false);
         }
 
@@ -305,6 +281,7 @@ namespace QLTN.Forms
         {
             base.OnFormClosed(e);
             contractMonitor.Dispose();
+            HouseSelectionManager.Reset();
         }
     }
 }

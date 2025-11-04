@@ -11,265 +11,283 @@ namespace QLTN.Forms
     public partial class FormContract : Form, IHouseAware
     {
         private readonly ContractService contractService = new ContractService();
-        private readonly List<ContractListItem> allContracts = new List<ContractListItem>();
-        private readonly Dictionary<int, ContractListItem> rowLookup = new Dictionary<int, ContractListItem>();
-        private readonly int itemsPerPage = 10;
-
-        private List<string> statusFilters = new List<string>();
-        private List<ContractListItem> filteredContracts = new List<ContractListItem>();
-
         private House selectedHouse;
-        private int currentPage = 1;
+        private readonly BindingSource contractBindingSource = new BindingSource();
+        private List<ContractListItem> contracts = new List<ContractListItem>();
 
         public FormContract()
         {
             InitializeComponent();
             ConfigureGrid();
-            ConfigureFilters();
-            HookEvents();
             HouseSelectionManager.Register(this, this);
-            LoadContracts();
+            dataGridViewContracts.DataSource = contractBindingSource;
+            Load += FormContract_Load;
+        }
+
+        private void FormContract_Load(object sender, EventArgs e)
+        {
+            LoadContractData();
         }
 
         private void ConfigureGrid()
         {
-            dgvContracts.AutoGenerateColumns = false;
-            dgvContracts.Rows.Clear();
-        }
+            dataGridViewContracts.AutoGenerateColumns = false;
 
-        private void ConfigureFilters()
-        {
-            txtSearch.PlaceholderText = "Nhap ma hop dong hoac ten khach hang...";
-            statusFilters = new List<string> { "Tat ca" };
-            statusFilters.AddRange(contractService.GetAllowedStatusesFromDatabase());
+            dataGridViewContracts.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            dataGridViewContracts.ColumnHeadersDefaultCellStyle.BackColor = Color.White;
+            dataGridViewContracts.ColumnHeadersDefaultCellStyle.ForeColor = Color.Black;
+            dataGridViewContracts.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
 
-            cmbStatus.Items.Clear();
-            cmbStatus.Items.AddRange(statusFilters.ToArray());
-            cmbStatus.SelectedIndex = 0;
-        }
+            dataGridViewContracts.DefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
+            dataGridViewContracts.DefaultCellStyle.ForeColor = Color.Black;
+            dataGridViewContracts.DefaultCellStyle.BackColor = Color.White;
+            dataGridViewContracts.DefaultCellStyle.SelectionBackColor = Color.FromArgb(240, 240, 240);
+            dataGridViewContracts.DefaultCellStyle.SelectionForeColor = Color.Black;
 
-        private void HookEvents()
-        {
-            txtSearch.TextChanged += (_, __) => ApplyFilters(resetPage: true);
-            cmbStatus.SelectedIndexChanged += (_, __) => ApplyFilters(resetPage: true);
-            btnPrevious.Click += (_, __) => ChangePage(-1);
-            btnNext.Click += (_, __) => ChangePage(1);
-            btnAddContract.Click += BtnAddContract_Click;
-            btnExport.Click += BtnExport_Click;
-            dgvContracts.CellContentClick += dgvContracts_CellContentClick;
-        }
+            dataGridViewContracts.AlternatingRowsDefaultCellStyle.BackColor = Color.White;
+            dataGridViewContracts.RowTemplate.DefaultCellStyle.BackColor = Color.White;
+            dataGridViewContracts.RowTemplate.DefaultCellStyle.SelectionBackColor = Color.FromArgb(240, 240, 240);
 
-        private void LoadContracts()
-        {
-            allContracts.Clear();
-            allContracts.AddRange(contractService.GetContracts());
-            ApplyFilters(resetPage: true);
-        }
+            ContractCodeColumn.DataPropertyName = nameof(ContractListItem.Code);
+            CustomerNameColumn.DataPropertyName = nameof(ContractListItem.CustomerName);
+            RoomCodeColumn.DataPropertyName = nameof(ContractListItem.RoomCode);
+            StartDateColumn.DataPropertyName = nameof(ContractListItem.StartDate);
+            EndDateColumn.DataPropertyName = nameof(ContractListItem.EndDate);
+            StatusColumn.DataPropertyName = nameof(ContractListItem.Status);
 
-        private void ApplyFilters(bool resetPage)
-        {
-            IEnumerable<ContractListItem> query = allContracts;
-
-            if (selectedHouse != null)
+            if (EditColumn != null)
             {
-                query = query.Where(c => c.HouseId == selectedHouse.Id);
+                EditColumn.TrackVisitedState = false;
+                EditColumn.LinkColor = Color.FromArgb(94, 148, 255);
+                EditColumn.VisitedLinkColor = Color.FromArgb(94, 148, 255);
+                EditColumn.ActiveLinkColor = Color.FromArgb(94, 148, 255);
             }
 
-            string keyword = txtSearch.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(keyword))
+            if (DeleteColumn != null)
             {
-                string normalized = keyword.ToLowerInvariant();
-                query = query.Where(c =>
-                    (!string.IsNullOrEmpty(c.Code) && c.Code.ToLowerInvariant().Contains(normalized)) ||
-                    (!string.IsNullOrEmpty(c.CustomerName) && c.CustomerName.ToLowerInvariant().Contains(normalized)) ||
-                    (!string.IsNullOrEmpty(c.RoomCode) && c.RoomCode.ToLowerInvariant().Contains(normalized)));
+                DeleteColumn.TrackVisitedState = false;
+                DeleteColumn.LinkColor = Color.FromArgb(255, 77, 79);
+                DeleteColumn.VisitedLinkColor = Color.FromArgb(255, 77, 79);
+                DeleteColumn.ActiveLinkColor = Color.FromArgb(255, 77, 79);
             }
-
-            string selectedStatus = cmbStatus.SelectedItem?.ToString() ?? statusFilters[0];
-            if (!string.Equals(selectedStatus, statusFilters[0], StringComparison.OrdinalIgnoreCase))
-            {
-                query = query.Where(c => string.Equals(c.Status, selectedStatus, StringComparison.OrdinalIgnoreCase));
-            }
-
-            filteredContracts = query.ToList();
-            if (resetPage)
-            {
-                currentPage = 1;
-            }
-            else
-            {
-                int totalPages = GetTotalPages(filteredContracts.Count);
-                if (currentPage > totalPages)
-                {
-                    currentPage = totalPages;
-                }
-            }
-
-            RenderCurrentPage();
         }
 
-        private void RenderCurrentPage()
+        private void LoadContractData()
         {
-            dgvContracts.Rows.Clear();
-            rowLookup.Clear();
-
-            if (filteredContracts.Count == 0)
+            try
             {
-                lblPageInfo.Text = "Khong co hop dong nao.";
-                btnPrevious.Enabled = btnNext.Enabled = false;
+                contracts = contractService.GetContracts().ToList();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể tải danh sách hợp đồng.\nChi tiết: " + ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
                 return;
             }
 
-            int totalPages = GetTotalPages(filteredContracts.Count);
-            currentPage = Math.Max(1, Math.Min(currentPage, totalPages));
+            ApplyFilter();
+        }
 
-            int skip = (currentPage - 1) * itemsPerPage;
-            foreach (ContractListItem contract in filteredContracts.Skip(skip).Take(itemsPerPage))
+        private void ApplyFilter()
+        {
+            string keyword = txtSearch.Text.Trim().ToLowerInvariant();
+
+            IEnumerable<ContractListItem> filtered = contracts;
+            if (selectedHouse != null)
             {
-                int rowIndex = dgvContracts.Rows.Add(
-                    contract.Code,
-                    contract.CustomerName,
-                    contract.StartDate.ToString("dd/MM/yyyy"),
-                    contract.EndDate.ToString("dd/MM/yyyy"),
-                    contract.RoomCode,
-                    contract.Status,
-                    "Xem",
-                    "Xoa");
-
-                DataGridViewRow row = dgvContracts.Rows[rowIndex];
-                row.Tag = contract;
-                rowLookup[rowIndex] = contract;
-
-                DataGridViewCell statusCell = row.Cells["colStatus"];
-                statusCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                statusCell.Style.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-                statusCell.Style.ForeColor = Color.White;
-                statusCell.Style.BackColor = GetStatusColor(contract.Status);
+                filtered = filtered.Where(c => c.HouseId == selectedHouse.Id);
             }
 
-            lblPageInfo.Text = $"Trang {currentPage}/{totalPages} - {filteredContracts.Count} hop dong";
-            btnPrevious.Enabled = currentPage > 1;
-            btnNext.Enabled = currentPage < totalPages;
-        }
-
-        private static Color GetStatusColor(string status)
-        {
-            string normalized = (status ?? string.Empty).ToLowerInvariant();
-            switch (normalized)
+            if (!string.IsNullOrEmpty(keyword))
             {
-                case "dang hieu luc":
-                    return Color.FromArgb(34, 197, 94);
-                case "da het han":
-                    return Color.FromArgb(220, 38, 38);
-                case "tam dung":
-                    return Color.FromArgb(234, 179, 8);
-                default:
-                    return Color.FromArgb(148, 163, 184);
+                filtered = filtered.Where(c =>
+                    (!string.IsNullOrEmpty(c.Code) && c.Code.ToLowerInvariant().Contains(keyword)) ||
+                    (!string.IsNullOrEmpty(c.CustomerName) && c.CustomerName.ToLowerInvariant().Contains(keyword)) ||
+                    (!string.IsNullOrEmpty(c.RoomCode) && c.RoomCode.ToLowerInvariant().Contains(keyword)));
             }
+
+            contractBindingSource.DataSource = filtered.ToList();
+            contractBindingSource.ResetBindings(false);
         }
 
-        private int GetTotalPages(int totalItems)
+        private void TxtSearch_TextChanged(object sender, EventArgs e)
         {
-            return Math.Max(1, (int)Math.Ceiling(totalItems / (double)itemsPerPage));
-        }
-
-        private void ChangePage(int delta)
-        {
-            currentPage += delta;
-            RenderCurrentPage();
+            ApplyFilter();
         }
 
         private void BtnAddContract_Click(object sender, EventArgs e)
         {
-            using (FormAddContract form = new FormAddContract())
+            FormMainSystem mainForm = Application.OpenForms.OfType<FormMainSystem>().FirstOrDefault();
+            if (mainForm == null)
             {
-                if (form.ShowDialog(this) == DialogResult.OK)
-                {
-                    LoadContracts();
-                    HouseSelectionManager.NotifyHouseListChanged();
-                }
+                return;
             }
+
+            FormAddContract formAddContract = new FormAddContract
+            {
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                Dock = DockStyle.Fill
+            };
+
+            mainForm.LoadFormIntoMainPanel(formAddContract);
         }
 
-        private void BtnExport_Click(object sender, EventArgs e)
-        {
-            MessageBox.Show(
-                "Chuc nang xuat se duoc bo sung sau.",
-                "Thong bao",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-        }
-
-        private void dgvContracts_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        private void DataGridViewContracts_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0)
             {
                 return;
             }
 
-            if (!rowLookup.TryGetValue(e.RowIndex, out ContractListItem contract))
+            if (!(contractBindingSource[e.RowIndex] is ContractListItem contract))
             {
                 return;
             }
 
-            if (dgvContracts.Columns[e.ColumnIndex].Name == "colView")
+            // Handle Edit button
+            if (e.ColumnIndex == EditColumn.Index)
             {
-                ShowContractDetail(contract);
+                EditContract(contract);
             }
-            else if (dgvContracts.Columns[e.ColumnIndex].Name == "colDelete")
+            // Handle Delete button
+            else if (e.ColumnIndex == DeleteColumn.Index)
             {
                 DeleteContract(contract);
             }
         }
 
-        private void ShowContractDetail(ContractListItem contract)
+        private void EditContract(ContractListItem contract)
         {
-            using (FormEditContract form = new FormEditContract())
+            if (contract == null)
             {
-                form.LoadContractData(
-                    contract.Code,
-                    contract.CustomerName,
-                    contract.StartDate.ToString("yyyy-MM-dd"),
-                    contract.EndDate.ToString("yyyy-MM-dd"),
-                    contract.RoomCode,
-                    contract.Status);
-
-                if (form.ShowDialog(this) == DialogResult.OK)
-                {
-                    LoadContracts();
-                }
+                return;
             }
+
+            FormMainSystem mainForm = Application.OpenForms.OfType<FormMainSystem>().FirstOrDefault();
+            if (mainForm == null)
+            {
+                return;
+            }
+
+            FormEditContract formEditContract = new FormEditContract
+            {
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                Dock = DockStyle.Fill
+            };
+
+            mainForm.LoadFormIntoMainPanel(formEditContract);
         }
 
         private void DeleteContract(ContractListItem contract)
         {
-            DialogResult confirm = MessageBox.Show(
-                $"Ban co chac chan muon xoa hop dong {contract.Code}?",
-                "Xac nhan xoa",
+            if (contract == null)
+            {
+                return;
+            }
+
+            DialogResult result = MessageBox.Show(
+                $"Bạn có chắc chắn muốn xóa hợp đồng '{contract.Code}'?\n\nKhách hàng: {contract.CustomerName}\nPhòng: {contract.RoomCode}",
+                "Xác nhận xóa",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
 
-            if (confirm != DialogResult.Yes)
+            if (result == DialogResult.Yes)
             {
-                return;
-            }
-
-            try
-            {
-                bool success = contractService.DeleteContract(contract.Id);
-                if (!success)
+                try
                 {
-                    MessageBox.Show("Khong tim thay hop dong de xoa.", "Thong bao", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
+                    bool deleted = contractService.DeleteContract(contract.Id);
+                    if (deleted)
+                    {
+                        MessageBox.Show(
+                            $"Đã xóa hợp đồng '{contract.Code}' thành công.",
+                            "Xóa thành công",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
+
+                        // Reload data
+                        LoadContractData();
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "Không thể xóa hợp đồng.",
+                            "Lỗi",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"Không thể xóa hợp đồng.\nChi tiết: {ex.Message}",
+                        "Lỗi",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
             }
-            catch (Exception ex)
+        }
+
+        private void DataGridViewContracts_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.ColumnIndex == StartDateColumn.Index || e.ColumnIndex == EndDateColumn.Index)
             {
-                MessageBox.Show($"Khong the xoa hop dong.\nChi tiet: {ex.Message}", "Loi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                if (e.Value is DateTime date)
+                {
+                    e.Value = date.ToString("dd/MM/yyyy");
+                    e.FormattingApplied = true;
+                }
             }
 
-            LoadContracts();
+            if (e.ColumnIndex == StatusColumn.Index)
+            {
+                string status = e.Value?.ToString() ?? string.Empty;
+
+                // Format text và màu nền
+                switch (status.ToLowerInvariant())
+                {
+                    case "đang hiệu lực":
+                    case "dang hieu luc":
+                    case "active":
+                        e.Value = "Đang hiệu lực";
+                        e.CellStyle.BackColor = Color.FromArgb(220, 237, 200);
+                        e.CellStyle.ForeColor = Color.FromArgb(76, 128, 50);
+                        break;
+                    case "đã kết thúc":
+                    case "da ket thuc":
+                    case "completed":
+                    case "ended":
+                        e.Value = "Đã kết thúc";
+                        e.CellStyle.BackColor = Color.FromArgb(245, 245, 245);
+                        e.CellStyle.ForeColor = Color.FromArgb(140, 140, 140);
+                        break;
+                    case "hết hạn":
+                    case "het han":
+                    case "expired":
+                        e.Value = "Hết hạn";
+                        e.CellStyle.BackColor = Color.FromArgb(255, 243, 205);
+                        e.CellStyle.ForeColor = Color.FromArgb(170, 120, 0);
+                        break;
+                    case "sắp hết hạn":
+                    case "sap het han":
+                    case "expiring":
+                        e.Value = "Sắp hết hạn";
+                        e.CellStyle.BackColor = Color.FromArgb(255, 235, 238);
+                        e.CellStyle.ForeColor = Color.FromArgb(200, 50, 50);
+                        break;
+                    default:
+                        e.CellStyle.BackColor = Color.FromArgb(250, 250, 250);
+                        e.CellStyle.ForeColor = Color.FromArgb(100, 100, 100);
+                        break;
+                }
+
+                // Center align cho cột status
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            }
         }
 
         public bool WantsHouseListNotifications => false;
@@ -277,12 +295,12 @@ namespace QLTN.Forms
         public void OnHouseChanged(House selectedHouse)
         {
             this.selectedHouse = selectedHouse;
-            ApplyFilters(resetPage: true);
+            ApplyFilter();
         }
 
         public void OnHouseListChanged()
         {
-            // No action required
+            // Contracts reload automatically when switching house
         }
     }
 }

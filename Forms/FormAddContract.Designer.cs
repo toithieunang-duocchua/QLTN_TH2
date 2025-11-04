@@ -397,8 +397,7 @@
             this.labelCCCD.Font = new System.Drawing.Font("Segoe UI", 10.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.labelCCCD.Location = new System.Drawing.Point(390, 402);
             this.labelCCCD.Name = "labelCCCD";
-            this.labelCCCD.Size = new System.Drawing.Size(188, 23);
-            this.labelCCCD.TabIndex = 38;
+            this.labelCCCD.Size = new System.Drawing.Size(188, 23);            this.labelCCCD.TabIndex = 38;
             this.labelCCCD.Text = "CCCD/Hộ chiếu/CMND";
             // 
             // label9

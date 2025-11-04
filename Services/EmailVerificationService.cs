@@ -44,10 +44,29 @@ namespace QLTN.Services
             if (useN8nManagedWorkflow)
             {
                 N8nVerificationRequestResult result = await n8nClient.RequestVerificationCodeAsync(normalizedEmail).ConfigureAwait(false);
+                
+                // Handle rate limiting
+                if (result.RateLimited)
+                {
+                    string message = result.Message;
+                    if (string.IsNullOrWhiteSpace(message) && result.RemainingMinutes.HasValue)
+                    {
+                        message = $"Bạn đã vượt quá giới hạn yêu cầu.\nVui lòng thử lại sau {result.RemainingMinutes.Value} phút.";
+                    }
+                    throw new InvalidOperationException(message ?? "Vượt quá giới hạn yêu cầu.");
+                }
+                
+                // Handle cooldown
+                if (result.CooldownSeconds.HasValue && result.CooldownSeconds.Value > 0)
+                {
+                    string message = result.Message ?? $"Vui lòng đợi {result.CooldownSeconds.Value} giây trước khi yêu cầu mã mới.";
+                    throw new InvalidOperationException(message);
+                }
+                
                 if (!result.Success)
                 {
                     string message = string.IsNullOrWhiteSpace(result.Message)
-                        ? "Kh\u00f4ng th\u1ec3 y\u00eau c\u1ea7u m\u00e3 x\u00e1c minh t\u1eeb n8n."
+                        ? "Không thể yêu cầu mã xác minh từ n8n."
                         : result.Message;
                     throw new InvalidOperationException(message);
                 }

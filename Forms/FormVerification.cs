@@ -18,10 +18,17 @@ namespace QLTN.Forms
         private Label _titleLabel;
         private Label _instructionLabel;
         private Label _noteLabel;
+        private Label _countdownLabel;
+        private Timer _countdownTimer;
+        private DateTime _expirationTime;
+        private int _remainingSeconds = 300; // 5 phút
         private Label _codeLabel;
         private StyledTextBox _codeTextBox;
         private Button _verifyButton;
         private LinkLabel _resendLink;
+        private Label _rateLimitLabel;
+        private int _resendAttempts = 0;
+        private DateTime _rateLimitResetTime = DateTime.MinValue;
         private LinkLabel _backLink;
         private Label _errorLabel;
 
@@ -29,17 +36,66 @@ namespace QLTN.Forms
         {
             userEmail = email;
             InitializeComponent();
-            SetupForm();
+            
+            // Override BackColor khi design mode để Designer hiển thị đúng
+            if (DesignMode)
+            {
+                this.BackColor = Color.FromArgb(240, 242, 245);
+            }
+            else
+            {
+                // Runtime: gọi SetupForm ngay lập tức
+                SetupForm();
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Khi design mode, không vẽ nền đen từ ThemedForm
+            if (DesignMode)
+            {
+                e.Graphics.Clear(BackColor);
+                return;
+            }
+            
+            base.OnPaintBackground(e);
+        }
+
+        private bool _isSetup = false;
+
+        private void FormVerification_Load(object sender, System.EventArgs e)
+        {
+            // Không cần gọi SetupForm ở đây vì đã gọi trong constructor
         }
 
         private void SetupForm()
         {
+            // Chỉ chạy khi runtime, không phải design time
+            if (DesignMode) return;
+            
+            // Chỉ setup 1 lần
+            if (_isSetup) return;
+            _isSetup = true;
+
+            // Thay thế placeholder panel khi runtime
+            if (panelDesignerPlaceholder != null && Controls.Contains(panelDesignerPlaceholder))
+            {
+                Controls.Remove(panelDesignerPlaceholder);
+                panelDesignerPlaceholder.Dispose();
+            }
+
             Text = "Đăng nhập - Xác minh";
-            Size = TargetFormSize;
-            MinimumSize = TargetFormSize;
-            StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.Sizable;
-            MaximizeBox = true;
+            
+            // Chỉ set Size/StartPosition khi form là top-level (không bị nhúng vào panel)
+            // Khi được nhúng vào LoginForm qua AuthNavigationManager, form sẽ được set Dock.Fill
+            if (TopLevel)
+            {
+                Size = TargetFormSize;
+                MinimumSize = TargetFormSize;
+                StartPosition = FormStartPosition.CenterScreen;
+                FormBorderStyle = FormBorderStyle.Sizable;
+                MaximizeBox = true;
+            }
 
             SetupControls();
         }
@@ -85,6 +141,25 @@ namespace QLTN.Forms
             };
             _mainPanel.Controls.Add(_noteLabel);
 
+            // Countdown timer display
+            _countdownLabel = new Label
+            {
+                Text = "5:00",
+                Font = new Font("Segoe UI", 32, FontStyle.Bold),
+                ForeColor = Color.FromArgb(37, 99, 235),
+                Size = new Size(ContentWidth, 50),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = true
+            };
+            _mainPanel.Controls.Add(_countdownLabel);
+
+            // Start countdown timer
+            _expirationTime = DateTime.Now.AddMinutes(5);
+            _countdownTimer = new Timer();
+            _countdownTimer.Interval = 1000; // 1 giây
+            _countdownTimer.Tick += CountdownTimer_Tick;
+            _countdownTimer.Start();
+
             _codeLabel = CreateCenteredLabel("Mã xác minh", _mainPanel.Width, 0);
             _mainPanel.Controls.Add(_codeLabel);
 
@@ -117,6 +192,18 @@ namespace QLTN.Forms
             _resendLink.Name = "lnkResend";
             _resendLink.Click += ResendLink_Click;
             _mainPanel.Controls.Add(_resendLink);
+
+            _rateLimitLabel = new Label
+            {
+                Text = "",
+                Font = new Font("Segoe UI", 9),
+                ForeColor = Color.FromArgb(255, 167, 38),
+                Size = new Size(ContentWidth, 0),
+                MaximumSize = new Size(ContentWidth, 0),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = false
+            };
+            _mainPanel.Controls.Add(_rateLimitLabel);
 
             _backLink = CreateLinkLabel("Quay lại đăng nhập", 0, _mainPanel.Width);
             _backLink.Click += (s, e) => ShowNextForm<LoginContentForm>();
@@ -271,6 +358,30 @@ namespace QLTN.Forms
 
         private async void ResendLink_Click(object sender, EventArgs e)
         {
+            // Check rate limiting (3 attempts per 30 minutes)
+            if (DateTime.Now < _rateLimitResetTime && _resendAttempts >= 3)
+            {
+                TimeSpan remaining = _rateLimitResetTime - DateTime.Now;
+                int minutesLeft = (int)Math.Ceiling(remaining.TotalMinutes);
+                ShowError($"Bạn đã vượt quá giới hạn gửi lại mã.\nVui lòng thử lại sau {minutesLeft} phút.", _codeTextBox);
+                
+                if (_rateLimitLabel != null)
+                {
+                    _rateLimitLabel.Text = $"⏱ Giới hạn gửi lại: còn {minutesLeft} phút";
+                    _rateLimitLabel.Visible = true;
+                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
+                    ReflowLayout();
+                }
+                return;
+            }
+
+            // Reset rate limit if window expired
+            if (DateTime.Now >= _rateLimitResetTime)
+            {
+                _resendAttempts = 0;
+                _rateLimitResetTime = DateTime.Now.AddMinutes(30);
+            }
+
             if (_codeTextBox != null)
             {
                 _codeTextBox.Text = string.Empty;
@@ -291,11 +402,34 @@ namespace QLTN.Forms
 
                 await verificationService.ResendCodeAsync(userEmail);
 
-                MessageBox.Show("Mã xác minh mới đã được gửi!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _resendAttempts++;
+                int attemptsLeft = 3 - _resendAttempts;
+
+                // Reset countdown
+                _expirationTime = DateTime.Now.AddMinutes(5);
+                _remainingSeconds = 300;
+                UpdateCountdownDisplay();
+
+                string message = $"Mã xác minh mới đã được gửi!\n\nSố lần gửi lại còn: {attemptsLeft}/3";
+                MessageBox.Show(message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                if (attemptsLeft > 0)
+                {
+                    _rateLimitLabel.Text = $"📊 Số lần gửi lại còn: {attemptsLeft}/3";
+                    _rateLimitLabel.Visible = true;
+                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
+                }
+                else
+                {
+                    _rateLimitLabel.Text = "⚠ Bạn đã hết lượt gửi lại. Vui lòng thử lại sau 30 phút.";
+                    _rateLimitLabel.Visible = true;
+                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
+                }
+                ReflowLayout();
             }
             catch (ConfigurationErrorsException ex)
             {
-                ShowError($"Cấu hình email chưa đầy đủ: {ex.Message}", _codeTextBox);
+                ShowError($"Cấu hình email chưa đầy đủ:\n{ex.Message}", _codeTextBox);
             }
             catch (InvalidOperationException ex)
             {
@@ -303,7 +437,7 @@ namespace QLTN.Forms
             }
             catch (Exception ex)
             {
-                ShowError($"Không thể gửi mã xác thực: {ex.Message}", _codeTextBox);
+                ShowError($"Không thể gửi mã xác thực:\n{ex.Message}", _codeTextBox);
             }
             finally
             {
@@ -312,6 +446,47 @@ namespace QLTN.Forms
                 {
                     _resendLink.Enabled = true;
                 }
+            }
+        }
+
+        private void CountdownTimer_Tick(object sender, EventArgs e)
+        {
+            TimeSpan remaining = _expirationTime - DateTime.Now;
+            
+            if (remaining.TotalSeconds <= 0)
+            {
+                _countdownTimer?.Stop();
+                _countdownLabel.Text = "0:00";
+                _countdownLabel.ForeColor = Color.FromArgb(220, 38, 38);
+                ShowError("Mã xác minh đã hết hạn.\nVui lòng gửi lại mã mới.", _codeTextBox);
+                _verifyButton.Enabled = false;
+                return;
+            }
+
+            _remainingSeconds = (int)remaining.TotalSeconds;
+            UpdateCountdownDisplay();
+        }
+
+        private void UpdateCountdownDisplay()
+        {
+            if (_countdownLabel == null) return;
+
+            int minutes = _remainingSeconds / 60;
+            int seconds = _remainingSeconds % 60;
+            _countdownLabel.Text = $"{minutes}:{seconds:D2}";
+
+            // Change color based on time remaining
+            if (_remainingSeconds <= 60)
+            {
+                _countdownLabel.ForeColor = Color.FromArgb(220, 38, 38); // Red
+            }
+            else if (_remainingSeconds <= 120)
+            {
+                _countdownLabel.ForeColor = Color.FromArgb(255, 167, 38); // Orange
+            }
+            else
+            {
+                _countdownLabel.ForeColor = Color.FromArgb(37, 99, 235); // Blue
             }
         }
 
@@ -398,7 +573,15 @@ namespace QLTN.Forms
                 _noteLabel.Width = ContentWidth;
                 _noteLabel.Top = currentY;
                 _noteLabel.Height = MeasureLabelHeight(_noteLabel, _noteLabel.Text);
-                currentY = _noteLabel.Bottom + noteSpacing;
+                currentY = _noteLabel.Bottom + 8;
+            }
+
+            if (_countdownLabel != null)
+            {
+                _countdownLabel.Left = centerX;
+                _countdownLabel.Width = ContentWidth;
+                _countdownLabel.Top = currentY;
+                currentY = _countdownLabel.Bottom + noteSpacing;
             }
 
             if (_codeLabel != null)
@@ -428,6 +611,14 @@ namespace QLTN.Forms
                 _resendLink.Left = CenterContentX(_mainPanel.Width, _resendLink.Width);
                 _resendLink.Top = currentY;
                 currentY = _resendLink.Bottom + linkSpacing;
+            }
+
+            if (_rateLimitLabel != null && _rateLimitLabel.Visible)
+            {
+                _rateLimitLabel.Left = centerX;
+                _rateLimitLabel.Width = ContentWidth;
+                _rateLimitLabel.Top = currentY;
+                currentY = _rateLimitLabel.Bottom + linkSpacing;
             }
 
             if (_backLink != null)
@@ -485,18 +676,5 @@ namespace QLTN.Forms
             AuthNavigationManager.Navigate(form, this);
         }
 
-        private void InitializeComponent()
-        {
-            SuspendLayout();
-            //
-            // FormVerification
-            //
-            AutoScaleDimensions = new SizeF(6F, 13F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1024, 576);
-            Name = "FormVerification";
-            Text = "Xác minh";
-            ResumeLayout(false);
-        }
     }
 }

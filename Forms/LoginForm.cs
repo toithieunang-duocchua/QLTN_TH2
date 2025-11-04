@@ -1,6 +1,6 @@
-﻿using System.Drawing;
-using System.Windows.Forms;
 using QLTN.Controls;
+using System.Drawing;
+using System.Windows.Forms;
 
 namespace QLTN.Forms
 {
@@ -16,17 +16,49 @@ namespace QLTN.Forms
         public LoginForm()
         {
             InitializeComponent();
-            SetupShell();
+            
+            // Override BackColor in design mode so the designer shows correctly
+            if (DesignMode)
+            {
+                this.BackColor = Color.FromArgb(240, 242, 245);
+            }
+            
+            // Do not call SetupShell here; keep the designer usable
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // In design mode, skip the dark background from ThemedForm
+            if (DesignMode)
+            {
+                e.Graphics.Clear(BackColor);
+                return;
+            }
+            
+            base.OnPaintBackground(e);
         }
 
         private void SetupShell()
         {
-            Text = "Hệ thống QLTN";
+            // Only run while live, never during design time
+            if (DesignMode) return;
+
+            // Configure size and position for the LoginForm
             Size = TargetFormSize;
             MinimumSize = TargetFormSize;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
+            
+            // Center the form immediately once SetupShell runs
+            CenterToScreen();
+
+            // Replace the placeholder panel with TransitionHostPanel at runtime
+            if (panelDesignerPlaceholder != null && Controls.Contains(panelDesignerPlaceholder))
+            {
+                Controls.Remove(panelDesignerPlaceholder);
+                panelDesignerPlaceholder.Dispose();
+            }
 
             contentPanel = new TransitionHostPanel
             {
@@ -42,18 +74,9 @@ namespace QLTN.Forms
             AuthNavigationManager.Navigate<LoginContentForm>();
         }
 
-        private void InitializeComponent()
+        private void LoginForm_Load(object sender, System.EventArgs e)
         {
-            SuspendLayout();
-            // 
-            // LoginForm
-            // 
-            AutoScaleDimensions = new SizeF(6F, 13F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1024, 576);
-            Name = "LoginForm";
-            Text = "Hệ thống QLTN";
-            ResumeLayout(false);
+            SetupShell();
         }
     }
 }

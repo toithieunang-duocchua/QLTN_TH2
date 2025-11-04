@@ -26,18 +26,66 @@ namespace QLTN.Forms
         public FormForgotPassword()
         {
             InitializeComponent();
-            SetupForm();
+            
+            // Override BackColor khi design mode để Designer hiển thị đúng
+            if (DesignMode)
+            {
+                this.BackColor = Color.FromArgb(240, 242, 245);
+            }
+            else
+            {
+                // Runtime: gọi SetupForm ngay lập tức
+                SetupForm();
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Khi design mode, không vẽ nền đen từ ThemedForm
+            if (DesignMode)
+            {
+                e.Graphics.Clear(BackColor);
+                return;
+            }
+            
+            base.OnPaintBackground(e);
+        }
+
+        private bool _isSetup = false;
+
+        private void FormForgotPassword_Load(object sender, System.EventArgs e)
+        {
+            // Không cần gọi SetupForm ở đây vì đã gọi trong constructor
         }
 
         private void SetupForm()
         {
-            Text = "Quên mật khẩu - Hệ thống QLTN";
-            Size = TargetFormSize;
-            MinimumSize = TargetFormSize;
+            // Chỉ chạy khi runtime, không phải design time
+            if (DesignMode) return;
+            
+            // Chỉ setup 1 lần
+            if (_isSetup) return;
+            _isSetup = true;
 
-            StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.Sizable;
-            MaximizeBox = true;
+            // Thay thế placeholder panel khi runtime
+            if (panelDesignerPlaceholder != null && Controls.Contains(panelDesignerPlaceholder))
+            {
+                Controls.Remove(panelDesignerPlaceholder);
+                panelDesignerPlaceholder.Dispose();
+            }
+
+            Text = "Quên mật khẩu - Hệ thống QLTN";
+            
+            // Chỉ set Size/StartPosition khi form là top-level (không bị nhúng vào panel)
+            // Khi được nhúng vào LoginForm qua AuthNavigationManager, form sẽ được set Dock.Fill
+            if (TopLevel)
+            {
+                Size = TargetFormSize;
+                MinimumSize = TargetFormSize;
+                StartPosition = FormStartPosition.CenterScreen;
+                FormBorderStyle = FormBorderStyle.Sizable;
+                MaximizeBox = true;
+            }
 
             SetupControls();
         }
@@ -405,18 +453,5 @@ namespace QLTN.Forms
             ReflowLayout();
         }
 
-        private void InitializeComponent()
-        {
-            SuspendLayout();
-            //
-            // FormForgotPassword
-            //
-            AutoScaleDimensions = new SizeF(6F, 13F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1024, 576);
-            Name = "FormForgotPassword";
-            Text = "Quên mật khẩu";
-            ResumeLayout(false);
-        }
     }
 }

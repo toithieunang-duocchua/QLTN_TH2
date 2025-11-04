@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using Guna.UI2.WinForms;
 using QLTN.Models;
@@ -16,8 +18,8 @@ namespace QLTN.Forms
         private IReadOnlyList<House> houses = Array.Empty<House>();
         private House selectedHouse;
 
-        private const int MinCardWidth = 420;
-        private const int ColumnSpacing = 16;
+        private const int ColumnSpacing = 24;
+        private const int Columns = 2; // Luôn luôn 2 nhà trên 1 hàng - CHIẾM HẾT chiều ngang
 
         public FormHouseManagement()
         {
@@ -37,7 +39,7 @@ namespace QLTN.Forms
             flowLayoutHouses.AutoScroll = true;
             flowLayoutHouses.AutoScrollMargin = new Size(0, 16);
             flowLayoutHouses.FlowDirection = FlowDirection.LeftToRight;
-            flowLayoutHouses.Padding = new Padding(16);
+            flowLayoutHouses.Padding = new Padding(20, 20, 20, 20);
             flowLayoutHouses.Margin = new Padding(0);
             flowLayoutHouses.ControlAdded += (_, __) => HideHouseScrollBars();
             flowLayoutHouses.ControlRemoved += (_, __) => HideHouseScrollBars();
@@ -53,6 +55,7 @@ namespace QLTN.Forms
         {
             Load += (_, __) => RefreshHouseList();
             btnAddHouse.Click += BtnAddHouse_Click;
+            btnExportHouses.Click += BtnExportHouses_Click;
             Resize += (_, __) => UpdateCardWidths();
         }
 
@@ -84,13 +87,8 @@ namespace QLTN.Forms
                 houses = Array.Empty<House>();
             }
 
-            IEnumerable<House> view = houses;
-            if (selectedHouse != null)
-            {
-                view = view.Where(h => h.Id == selectedHouse.Id);
-            }
-
-            List<House> houseCards = view.ToList();
+            // Luôn hiển thị TẤT CẢ nhà, không filter theo selectedHouse
+            List<House> houseCards = houses.ToList();
 
             flowLayoutHouses.SuspendLayout();
             flowLayoutHouses.Controls.Clear();
@@ -127,21 +125,30 @@ namespace QLTN.Forms
         {
             Guna2Panel card = new Guna2Panel
             {
-                Width = MinCardWidth,
-                BorderRadius = 14,
+                Width = 500, // Initial width, sẽ được update bởi UpdateCardWidths
+                Height = 155, // Tăng height để hiển thị đủ nội dung
+                BorderRadius = 12,
                 FillColor = Color.White,
                 BorderThickness = 1,
                 BorderColor = Color.FromArgb(229, 231, 235),
                 Margin = new Padding(0, 0, ColumnSpacing, ColumnSpacing),
                 Tag = house,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink
+                AutoSize = false // QUAN TRỌNG: Tắt AutoSize để card scale theo width!
             };
             card.ShadowDecoration.Enabled = true;
-            card.ShadowDecoration.Depth = 4;
+            card.ShadowDecoration.Depth = 6;
+            card.ShadowDecoration.Shadow = new Padding(0, 2, 4, 4);
 
-            card.MouseEnter += (_, __) => card.FillColor = Color.FromArgb(250, 250, 255);
-            card.MouseLeave += (_, __) => card.FillColor = Color.White;
+            card.MouseEnter += (_, __) =>
+            {
+                card.FillColor = Color.FromArgb(250, 251, 252);
+                card.BorderColor = Color.FromArgb(59, 130, 246);
+            };
+            card.MouseLeave += (_, __) =>
+            {
+                card.FillColor = Color.White;
+                card.BorderColor = Color.FromArgb(229, 231, 235);
+            };
 
             TableLayoutPanel layout = new TableLayoutPanel
             {
@@ -149,20 +156,74 @@ namespace QLTN.Forms
                 ColumnCount = 2,
                 RowCount = 1,
                 Padding = new Padding(20, 18, 20, 18),
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink
+                AutoSize = false // Tắt AutoSize
             };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
+            // Thông tin nhà bên trái
+            TableLayoutPanel infoLayout = new TableLayoutPanel
+            {
+                ColumnCount = 1,
+                RowCount = 3,
+                Dock = DockStyle.Fill,
+                AutoSize = false,
+                Margin = new Padding(0)
+            };
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            Label lblName = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chưa đặt tên)" : house.Name,
+                Font = new Font("Segoe UI Semibold", 14F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(31, 41, 55),
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            Label lblAddress = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chưa cập nhật địa chỉ." : house.Address,
+                Font = new Font("Segoe UI", 10.2F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(107, 114, 128),
+                AutoEllipsis = true,
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+
+            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m²" : "Chưa rõ diện tích";
+            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tầng" : "Chưa rõ số tầng";
+            string roomPart = house.RoomCount > 0 ? $"{house.RoomCount} phòng" : "Chưa có phòng";
+
+            Label lblMeta = new Label
+            {
+                Text = $"{areaPart} • {floorPart} • {roomPart}",
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(148, 163, 184),
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Margin = new Padding(0)
+            };
+
+            infoLayout.Controls.Add(lblName, 0, 0);
+            infoLayout.Controls.Add(lblAddress, 0, 1);
+            infoLayout.Controls.Add(lblMeta, 0, 2);
+
+            // Các button bên phải
             FlowLayoutPanel actionColumn = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0, 0, 24, 0)
+                Margin = new Padding(16, 0, 0, 0),
+                Padding = new Padding(0),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
 
             Guna2Button btnRooms = CreatePrimaryButton("Xem phòng");
@@ -181,69 +242,22 @@ namespace QLTN.Forms
             actionColumn.Controls.Add(btnEdit);
             actionColumn.Controls.Add(btnDelete);
 
-            TableLayoutPanel infoLayout = new TableLayoutPanel
-            {
-                ColumnCount = 1,
-                RowCount = 3,
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0)
-            };
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            Label lblName = new Label
-            {
-                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chưa đặt tên)" : house.Name,
-                Font = new Font("Segoe UI Semibold", 13F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, 6)
-            };
-
-            Label lblAddress = new Label
-            {
-                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chưa cập nhật địa chỉ." : house.Address,
-                Font = new Font("Segoe UI", 10.4F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(100, 116, 139),
-                AutoEllipsis = true,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 0, 6)
-            };
-
-            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m2" : "Chưa rõ diện tích";
-            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tầng" : "Chưa rõ số tầng";
-            string roomPart = house.RoomCount > 0 ? $"Tổng {house.RoomCount} phòng" : "Chưa có phòng";
-
-            Label lblMeta = new Label
-            {
-                Text = $"{areaPart} | {floorPart} | {roomPart}",
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Italic),
-                ForeColor = Color.FromArgb(148, 163, 184),
-                AutoEllipsis = true,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0)
-            };
-
-            infoLayout.Controls.Add(lblName, 0, 0);
-            infoLayout.Controls.Add(lblAddress, 0, 1);
-            infoLayout.Controls.Add(lblMeta, 0, 2);
-
-            layout.Controls.Add(actionColumn, 0, 0);
-            layout.Controls.Add(infoLayout, 1, 0);
+            layout.Controls.Add(infoLayout, 0, 0);
+            layout.Controls.Add(actionColumn, 1, 0);
 
             card.Controls.Add(layout);
 
             void AdjustButtonWidths()
             {
-                int targetWidth = Math.Max(150, Math.Min(230, card.Width / 4));
+                // Button width tỉ lệ với card width
+                int cardWidth = card.Width;
+                int targetWidth = Math.Max(120, Math.Min(200, cardWidth / 4));
+                
                 int index = 0;
                 foreach (Guna2Button button in actionColumn.Controls.OfType<Guna2Button>())
                 {
                     button.Width = targetWidth;
-                    button.Margin = index == 0 ? new Padding(0, 0, 0, 10) : new Padding(0, 10, 0, 0);
+                    button.Margin = index == 0 ? new Padding(0, 0, 0, 8) : new Padding(0, 8, 0, 0);
                     index++;
                 }
             }
@@ -259,11 +273,11 @@ namespace QLTN.Forms
             return new Guna2Button
             {
                 Text = text,
-                BorderRadius = 10,
+                BorderRadius = 8,
                 FillColor = Color.FromArgb(59, 130, 246),
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI Semibold", 9.5F),
-                Height = 36,
+                Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                Height = 38,
                 Margin = new Padding(0),
                 Cursor = Cursors.Hand
             };
@@ -274,13 +288,13 @@ namespace QLTN.Forms
             return new Guna2Button
             {
                 Text = text,
-                BorderRadius = 10,
+                BorderRadius = 8,
                 FillColor = Color.White,
                 BorderColor = Color.FromArgb(209, 213, 219),
                 BorderThickness = 1,
                 ForeColor = Color.FromArgb(55, 65, 81),
                 Font = new Font("Segoe UI Semibold", 9.5F),
-                Height = 36,
+                Height = 38,
                 Margin = new Padding(0),
                 Cursor = Cursors.Hand
             };
@@ -291,11 +305,11 @@ namespace QLTN.Forms
             return new Guna2Button
             {
                 Text = text,
-                BorderRadius = 10,
+                BorderRadius = 8,
                 FillColor = fillColor,
                 ForeColor = foreColor,
-                Font = new Font("Segoe UI Semibold", 9.5F),
-                Height = 36,
+                Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                Height = 38,
                 Margin = new Padding(0),
                 Cursor = Cursors.Hand
             };
@@ -372,52 +386,100 @@ namespace QLTN.Forms
             HouseSelectionManager.NotifyHouseListChanged();
         }
 
-        private void UpdateCardWidths()
+        private void BtnExportHouses_Click(object sender, EventArgs e)
         {
-            int availableWidth = flowLayoutHouses.ClientSize.Width - flowLayoutHouses.Padding.Horizontal;
-
-            if (flowLayoutHouses.VerticalScroll.Visible)
+            if (houses.Count == 0)
             {
-                availableWidth -= SystemInformation.VerticalScrollBarWidth;
+                MessageBox.Show("Không có nhà nào để xuất.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
 
-            availableWidth = Math.Max(availableWidth, MinCardWidth);
-            int columns = DetermineColumnCount(availableWidth);
-            int spacing = ColumnSpacing * (columns - 1);
-            int targetWidth = Math.Max(MinCardWidth, (availableWidth - spacing) / columns);
+            using (SaveFileDialog sfd = new SaveFileDialog())
+            {
+                sfd.Filter = "CSV files (*.csv)|*.csv|Excel files (*.xlsx)|*.xlsx";
+                sfd.FileName = $"DanhSachNha_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+                sfd.Title = "Xuất danh sách nhà";
+
+                if (sfd.ShowDialog() == DialogResult.OK)
+                {
+                    try
+                    {
+                        ExportHousesToCSV(sfd.FileName);
+                        MessageBox.Show($"Đã xuất {houses.Count} căn nhà thành công!", 
+                            "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Lỗi khi xuất file: {ex.Message}", 
+                            "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+        }
+
+        private void ExportHousesToCSV(string filePath)
+        {
+            StringBuilder csv = new StringBuilder();
+            csv.AppendLine("Ten nha,Dia chi,Dien tich (m2),So tang,So phong");
+
+            foreach (var house in houses)
+            {
+                string name = string.IsNullOrWhiteSpace(house.Name) ? "(Chua dat ten)" : house.Name;
+                string address = string.IsNullOrWhiteSpace(house.Address) ? "" : house.Address;
+                string area = house.Area.HasValue ? house.Area.Value.ToString("0.##") : "";
+                string floors = house.FloorCount.HasValue ? house.FloorCount.Value.ToString() : "";
+                string rooms = house.RoomCount.ToString();
+
+                csv.AppendLine($"\"{name}\",\"{address}\",\"{area}\",\"{floors}\",\"{rooms}\"");
+            }
+
+            File.WriteAllText(filePath, csv.ToString(), Encoding.UTF8);
+        }
+
+        private void UpdateCardWidths()
+        {
+            if (flowLayoutHouses.Controls.Count == 0)
+            {
+                return;
+            }
+
+            // Lấy chiều rộng THỰC TẾ của container
+            int containerWidth = flowLayoutHouses.ClientSize.Width;
+            int paddingTotal = flowLayoutHouses.Padding.Horizontal;
+            int availableWidth = containerWidth - paddingTotal;
+
+            // CÔNG THỨC ĐƠN GIẢN: Chia đều cho 2 cards
+            // 2 cards chiếm HẾT chiều ngang
+            // targetWidth = (availableWidth - spacing giữa 2 cards) / 2
+            int targetWidth = (availableWidth - ColumnSpacing) / Columns;
+
+            // DEBUG
+            System.Diagnostics.Debug.WriteLine($"Container: {containerWidth}px, Available: {availableWidth}px, CardWidth: {targetWidth}px");
 
             flowLayoutHouses.SuspendLayout();
+            
             int index = 0;
             foreach (Control control in flowLayoutHouses.Controls)
             {
                 if (control is Guna2Panel panel)
                 {
-                    if (panel.Width != targetWidth)
-                    {
-                        panel.Width = targetWidth;
-                    }
+                    // Luôn dùng targetWidth - KHÔNG giới hạn
+                    panel.Width = targetWidth;
 
-                    int columnIndex = index % columns;
-                    panel.Margin = columnIndex == columns - 1
-                        ? new Padding(0, 0, 0, ColumnSpacing)
-                        : new Padding(0, 0, ColumnSpacing, ColumnSpacing);
+                    // Margin: Card trái có margin phải, card phải không có
+                    int columnIndex = index % Columns;
+                    panel.Margin = (columnIndex == 0)
+                        ? new Padding(0, 0, ColumnSpacing, ColumnSpacing)
+                        : new Padding(0, 0, 0, ColumnSpacing);
 
                     index++;
                 }
             }
+            
             flowLayoutHouses.ResumeLayout();
             HideHouseScrollBars();
         }
 
-        private int DetermineColumnCount(int availableWidth)
-        {
-            if (availableWidth >= (MinCardWidth * 2) + ColumnSpacing)
-            {
-                return 2;
-            }
-
-            return 1;
-        }
 
         private void HideHouseScrollBars()
         {

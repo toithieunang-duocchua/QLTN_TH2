@@ -185,18 +185,29 @@ namespace QLTN.API.N8n
 
     public sealed class N8nVerificationRequestResult
     {
-        private N8nVerificationRequestResult(bool success, string message, DateTime? expiresAtUtc, int? expiresInSeconds)
+        private N8nVerificationRequestResult(bool success, string message, DateTime? expiresAtUtc, int? expiresInSeconds, 
+            bool rateLimited, int? remainingMinutes, int? attemptsRemaining, int? cooldownSeconds, DateTime? windowResetAt)
         {
             Success = success;
             Message = message;
             ExpiresAtUtc = expiresAtUtc;
             ExpiresInSeconds = expiresInSeconds;
+            RateLimited = rateLimited;
+            RemainingMinutes = remainingMinutes;
+            AttemptsRemaining = attemptsRemaining;
+            CooldownSeconds = cooldownSeconds;
+            WindowResetAt = windowResetAt;
         }
 
         public bool Success { get; }
         public string Message { get; }
         public DateTime? ExpiresAtUtc { get; }
         public int? ExpiresInSeconds { get; }
+        public bool RateLimited { get; }
+        public int? RemainingMinutes { get; }
+        public int? AttemptsRemaining { get; }
+        public int? CooldownSeconds { get; }
+        public DateTime? WindowResetAt { get; }
 
         public static N8nVerificationRequestResult FromDictionary(Dictionary<string, object> data)
         {
@@ -207,7 +218,15 @@ namespace QLTN.API.N8n
                                   ?? N8nResponseHelper.TryGetDateTime(data, "expiresAt");
             int? expiresInSeconds = N8nResponseHelper.TryGetInt(data, "expiresInSeconds");
 
-            return new N8nVerificationRequestResult(success, message, expiresAt, expiresInSeconds);
+            // Rate limiting fields
+            bool rateLimited = N8nResponseHelper.TryGetBool(data, "rateLimited") ?? false;
+            int? remainingMinutes = N8nResponseHelper.TryGetInt(data, "remainingMinutes");
+            int? attemptsRemaining = N8nResponseHelper.TryGetInt(data, "attemptsRemaining");
+            int? cooldownSeconds = N8nResponseHelper.TryGetInt(data, "cooldownSeconds");
+            DateTime? windowResetAt = N8nResponseHelper.TryGetDateTime(data, "windowResetAt");
+
+            return new N8nVerificationRequestResult(success, message, expiresAt, expiresInSeconds,
+                rateLimited, remainingMinutes, attemptsRemaining, cooldownSeconds, windowResetAt);
         }
     }
 

@@ -1,0 +1,490 @@
+[
+  {
+    "name": "VietQR Generate QR Code",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "vietqr-generate",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "id": "abc123-webhook",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1,
+        "position": [
+          250,
+          300
+        ],
+        "webhookId": "vietqr-generate"
+      },
+      {
+        "parameters": {
+          "jsCode": "const body = $input.item.json.body || $input.item.json;\nconst acqId = body.acqId || '970415';\nconst addInfo = body.addInfo || '';\nconst amount = body.amount || 0;\nconst format = body.format || 'compact';\n\nconst payload = {\n  accountNo: acqId,\n  accountName: 'QUAN LY TRO NHA',\n  acqId: acqId,\n  addInfo: addInfo,\n  amount: amount,\n  template: format\n};\n\nreturn [{ json: payload }];"
+        },
+        "id": "abc123-prepare",
+        "name": "Prepare Payload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          450,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.vietqr.io/v2/generate",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "x-client-id",
+                "value": "={{ $env.VIETQR_API_KEY || '' }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json }}",
+          "options": {}
+        },
+        "id": "abc123-http",
+        "name": "Call VietQR API",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [
+          650,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const response = $input.item.json;\n\nlet result = {\n  success: false,\n  code: '00',\n  desc: 'Success',\n  data: {},\n  qrUrl: '',\n  message: 'Success'\n};\n\nif (response.code === '00' || response.code === '000') {\n  result.success = true;\n  result.code = response.code || '00';\n  result.desc = response.desc || 'Success';\n  result.data = {\n    qrCodeUrl: response.data?.qrDataURL || response.data?.qrCodeUrl || '',\n    paymentLink: response.data?.paymentLink || '',\n    orderId: response.data?.orderId || ''\n  };\n  result.qrUrl = response.data?.qrDataURL || response.data?.qrCodeUrl || '';\n} else {\n  result.success = false;\n  result.desc = response.desc || 'Failed';\n  result.message = response.desc || 'Failed';\n}\n\nreturn [{ json: result }];"
+        },
+        "id": "abc123-format",
+        "name": "Format Response",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          850,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ $json }}",
+          "options": {}
+        },
+        "id": "abc123-respond",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          1050,
+          300
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare Payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Payload": {
+        "main": [
+          [
+            {
+              "node": "Call VietQR API",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call VietQR API": {
+        "main": [
+          [
+            {
+              "node": "Format Response",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Response": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 0,
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "versionId": ""
+  },
+  {
+    "name": "VietQR Check Payment Status",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "vietqr-status",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "id": "def456-webhook",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1,
+        "position": [
+          250,
+          300
+        ],
+        "webhookId": "vietqr-status"
+      },
+      {
+        "parameters": {
+          "method": "GET",
+          "url": "=https://api.vietqr.io/v2/payment-status/{{ $json.body.orderId || $json.orderId }}",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "x-client-id",
+                "value": "={{ $env.VIETQR_API_KEY || '' }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "def456-http",
+        "name": "Check Status",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [
+          450,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const response = $input.item.json;\nconst orderId = $('Webhook').item.json.body?.orderId || $('Webhook').item.json.orderId || '';\n\nlet result = {\n  success: false,\n  code: '00',\n  desc: 'Success',\n  data: {},\n  status: 'pending',\n  message: 'Success'\n};\n\nif (response.code === '00' || response.code === '000') {\n  result.success = true;\n  result.code = response.code || '00';\n  result.desc = response.desc || 'Success';\n  result.data = {\n    status: response.data?.status || 'pending',\n    paidAt: response.data?.paidAt || null,\n    orderId: orderId\n  };\n  result.status = response.data?.status || 'pending';\n} else {\n  result.success = false;\n  result.desc = response.desc || 'Failed';\n  result.message = response.desc || 'Failed';\n}\n\nreturn [{ json: result }];"
+        },
+        "id": "def456-format",
+        "name": "Format Response",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          650,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ $json }}",
+          "options": {}
+        },
+        "id": "def456-respond",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          850,
+          300
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Check Status",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Status": {
+        "main": [
+          [
+            {
+              "node": "Format Response",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Response": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 0,
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "versionId": ""
+  },
+  {
+    "name": "VietQR Bank List",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "bank-list",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "id": "ghi789-webhook",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1,
+        "position": [
+          250,
+          300
+        ],
+        "webhookId": "bank-list"
+      },
+      {
+        "parameters": {
+          "method": "GET",
+          "url": "https://api.vietqr.io/v2/banks",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "x-client-id",
+                "value": "={{ $env.VIETQR_API_KEY || '' }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "ghi789-http",
+        "name": "Get Banks",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [
+          450,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const response = $input.item.json;\n\nlet banks = [];\nif (response.data && Array.isArray(response.data)) {\n  banks = response.data.map(bank => ({\n    bin: bank.bin || bank.bankId || '',\n    displayName: bank.name || bank.shortName || '',\n    supportsTransfer: true,\n    bankId: bank.bin || bank.bankId || '',\n    bankName: bank.name || bank.shortName || ''\n  }));\n}\n\nconst result = {\n  success: response.code === '00' || response.code === '000',\n  code: response.code || '00',\n  desc: response.desc || 'Success',\n  data: banks,\n  banks: banks,\n  message: response.desc || 'Success'\n};\n\nreturn [{ json: result }];"
+        },
+        "id": "ghi789-format",
+        "name": "Format Response",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          650,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ $json }}",
+          "options": {}
+        },
+        "id": "ghi789-respond",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          850,
+          300
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Get Banks",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Banks": {
+        "main": [
+          [
+            {
+              "node": "Format Response",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Response": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 0,
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "versionId": ""
+  },
+  {
+    "name": "Email Verification Request",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "request-verification",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "id": "email-webhook-001",
+        "name": "Request Verification Code",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1,
+        "position": [250, 300],
+        "webhookId": "request-verification"
+      },
+      {
+        "parameters": {
+          "jsCode": "const body = $input.item.json.body || $input.item.json;\nconst email = body.email || '';\n\nif (!email) {\n  throw new Error('Email is required');\n}\n\n// Generate 6-digit verification code\nconst code = Math.floor(100000 + Math.random() * 900000).toString();\n\n// Calculate expiry time (10 minutes from now)\nconst expiresAt = new Date();\nexpiresAt.setMinutes(expiresAt.getMinutes() + 10);\n\nreturn [{\n  json: {\n    email: email,\n    code: code,\n    expiresAt: expiresAt.toISOString(),\n    expiresAtUtc: expiresAt.toISOString(),\n    expiresInSeconds: 600\n  }\n}];"
+        },
+        "id": "email-code-001",
+        "name": "Generate Verification Code",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [450, 300]
+      },
+      {
+        "parameters": {
+          "authentication": "oAuth2",
+          "fromEmail": "={{ $env.GMAIL_FROM_EMAIL || 'noreply@qltn.com' }}",
+          "toEmail": "={{ $json.email }}",
+          "subject": "Mã xác thực email - QLTN",
+          "emailType": "html",
+          "message": "=<!DOCTYPE html><html><body style='font-family: Arial, sans-serif;'><h2 style='color: #333;'>Mã xác thực của bạn</h2><p>Xin chào,</p><p>Mã xác thực của bạn là: <strong style='font-size: 24px; color: #0066cc; letter-spacing: 3px;'>{{ $json.code }}</strong></p><p>Mã này có hiệu lực trong <strong>10 phút</strong>.</p><p>Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email này.</p><hr><p style='color: #666; font-size: 12px;'>Trân trọng,<br>Hệ thống QLTN</p></body></html>",
+          "options": {}
+        },
+        "id": "email-gmail-001",
+        "name": "Send Code via Gmail",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2,
+        "position": [650, 300],
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "gmail-oauth",
+            "name": "Gmail OAuth2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ { success: true, message: 'Verification code sent successfully', expiresAtUtc: $json.expiresAtUtc, expiresInSeconds: $json.expiresInSeconds } }}",
+          "options": {}
+        },
+        "id": "email-respond-001",
+        "name": "Respond Verification Request",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [850, 300]
+      }
+    ],
+    "connections": {
+      "Request Verification Code": {
+        "main": [
+          [
+            {
+              "node": "Generate Verification Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Generate Verification Code": {
+        "main": [
+          [
+            {
+              "node": "Send Code via Gmail",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Code via Gmail": {
+        "main": [
+          [
+            {
+              "node": "Respond Verification Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 0,
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "versionId": ""
+  }
+]

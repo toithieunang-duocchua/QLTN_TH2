@@ -18,13 +18,12 @@ namespace QLTN
             // Thiết lập culture cho tiếng Việt
             Thread.CurrentThread.CurrentCulture = new CultureInfo("vi-VN");
             Thread.CurrentThread.CurrentUICulture = new CultureInfo("vi-VN");
-            
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            
-            // Khởi chạy ứng dụng với ApplicationManager
-            //ApplicationManager.StartApplication();
-            Application.Run(new FormMainSystem());
+
+            // Khởi chạy ứng dụng với ApplicationManager (bắt đầu từ LoginForm)
+            ApplicationManager.StartApplication();
         }
     }
 }

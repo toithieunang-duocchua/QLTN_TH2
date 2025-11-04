@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 using QLTN.Models;
@@ -51,13 +51,14 @@ namespace QLTN.Forms
             try
             {
                 houseService.CreateHouse(house);
-                MessageBox.Show("House created successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                HouseSelectionManager.SetSelectedHouse(house);
+                MessageBox.Show("Tạo nhà thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Unable to save the new house.\nDetails: {ex.Message}", "Error",
+                MessageBox.Show($"Không thể lưu căn nhà mới.\nChi tiết: {ex.Message}", "Lỗi",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -70,14 +71,14 @@ namespace QLTN.Forms
 
             if (string.IsNullOrWhiteSpace(txtHouseName.Text))
             {
-                MessageBox.Show("Please enter a house name.", "Missing data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Vui lòng nhập tên nhà.", "Thiếu dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtHouseName.Focus();
                 return false;
             }
 
             if (string.IsNullOrWhiteSpace(txtAddress.Text))
             {
-                MessageBox.Show("Please enter an address.", "Missing data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Vui lòng nhập địa chỉ.", "Thiếu dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtAddress.Focus();
                 return false;
             }
@@ -86,7 +87,7 @@ namespace QLTN.Forms
             {
                 if (!decimal.TryParse(txtArea.Text, out decimal parsedArea) || parsedArea < 0)
                 {
-                    MessageBox.Show("Area must be a non-negative number.", "Invalid data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Diện tích phải là số không âm.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtArea.Focus();
                     return false;
                 }
@@ -98,7 +99,7 @@ namespace QLTN.Forms
             {
                 if (!int.TryParse(txtFloors.Text, out int parsedFloors) || parsedFloors < 0)
                 {
-                    MessageBox.Show("Floor count must be a non-negative integer.", "Invalid data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Số tầng phải là số nguyên không âm.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtFloors.Focus();
                     return false;
                 }
@@ -108,7 +109,7 @@ namespace QLTN.Forms
 
             if (!int.TryParse(txtRooms.Text, out roomCount) || roomCount < 0)
             {
-                MessageBox.Show("Room count must be a non-negative integer.", "Invalid data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Số phòng phải là số nguyên không âm.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtRooms.Focus();
                 return false;
             }

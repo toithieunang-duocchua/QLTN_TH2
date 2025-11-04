@@ -1,0 +1,165 @@
+{
+  "name": "QLTN - Email Verification (Enhanced)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email/request-code",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "request-code-webhook",
+      "name": "Request Verification Code",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [420, -120],
+      "webhookId": "email-request-code"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Enhanced với Rate Limiting\nconst item = $input.first();\nconst payload = (item.json.body ?? item.json) || {};\nconst email = String(payload.email || '').trim().toLowerCase();\n\nif (!email) {\n  return [{ json: { success: false, message: 'Thiếu email trong payload.' } }];\n}\n\n// Email validation\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nif (!emailRegex.test(email)) {\n  return [{ json: { success: false, message: 'Email không hợp lệ.' } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.codes ??= {};\nstaticData.rateLimits ??= {};\n\nconst now = Date.now();\nconst RATE_LIMIT_WINDOW = 30 * 60 * 1000; // 30 phút\nconst MAX_REQUESTS = 3; // 3 lần request\nconst CODE_TTL = Number($env.EMAIL_CODE_TTL_MINUTES ?? 5) * 60 * 1000; // 5 phút\n\n// Cleanup expired rate limits\nfor (const [key, limit] of Object.entries(staticData.rateLimits)) {\n  if (now - limit.windowStart > RATE_LIMIT_WINDOW) {\n    delete staticData.rateLimits[key];\n  }\n}\n\n// Check rate limit\nlet rateLimit = staticData.rateLimits[email];\nif (!rateLimit || (now - rateLimit.windowStart > RATE_LIMIT_WINDOW)) {\n  // New window\n  rateLimit = {\n    windowStart: now,\n    count: 0,\n    lastAttempt: 0\n  };\n  staticData.rateLimits[email] = rateLimit;\n}\n\nif (rateLimit.count >= MAX_REQUESTS) {\n  const timeRemaining = RATE_LIMIT_WINDOW - (now - rateLimit.windowStart);\n  const minutesRemaining = Math.ceil(timeRemaining / 60000);\n  return [{ \n    json: { \n      success: false, \n      rateLimited: true,\n      message: `Bạn đã vượt quá giới hạn yêu cầu. Vui lòng thử lại sau ${minutesRemaining} phút.`,\n      remainingMinutes: minutesRemaining,\n      attemptsRemaining: 0,\n      windowResetAt: new Date(rateLimit.windowStart + RATE_LIMIT_WINDOW).toISOString()\n    } \n  }];\n}\n\n// Check if too soon since last request (60s cooldown)\nconst COOLDOWN = 60 * 1000; // 60 giây\nif (rateLimit.lastAttempt && (now - rateLimit.lastAttempt < COOLDOWN)) {\n  const secondsRemaining = Math.ceil((COOLDOWN - (now - rateLimit.lastAttempt)) / 1000);\n  return [{ \n    json: { \n      success: false, \n      message: `Vui lòng đợi ${secondsRemaining} giây trước khi yêu cầu mã mới.`,\n      cooldownSeconds: secondsRemaining\n    } \n  }];\n}\n\n// Generate code\nconst code = Math.floor(100000 + Math.random() * 900000).toString();\nconst expiresAt = now + CODE_TTL;\n\n// Update rate limit\nrateLimit.count++;\nrateLimit.lastAttempt = now;\nstaticData.rateLimits[email] = rateLimit;\n\n// Store code\nstaticData.codes[email] = {\n  code,\n  expiresAt,\n  createdAt: now,\n  attempts: 0 // Track verify attempts\n};\n\nconst ttlMinutes = CODE_TTL / 60000;\nconst attemptsRemaining = MAX_REQUESTS - rateLimit.count;\n\nreturn [{\n  json: {\n    success: true,\n    email,\n    code,\n    expiresAtUtc: new Date(expiresAt).toISOString(),\n    expiresInSeconds: Math.floor(CODE_TTL / 1000),\n    attemptsRemaining,\n    subject: 'Mã xác minh QLTN',\n    htmlBody: `<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <style>\n    body { font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; }\n    .header { color: #2a4365; margin-bottom: 20px; }\n    .code-box { background: #f7fafc; border: 2px solid #2a4365; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0; }\n    .code { font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1a365d; }\n    .warning { background: #fff5f5; border-left: 4px solid #fc8181; padding: 12px; margin: 20px 0; }\n    .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #718096; }\n    .attempts { background: #fef5e7; border-left: 4px solid #f39c12; padding: 12px; margin: 15px 0; font-size: 14px; }\n  </style>\n</head>\n<body>\n  <h2 class=\"header\">Mã xác minh của bạn</h2>\n  <p>Xin chào,</p>\n  <p>Bạn vừa yêu cầu mã xác minh cho email <strong>${email}</strong></p>\n  \n  <div class=\"code-box\">\n    <div>Mã xác minh của bạn:</div>\n    <div class=\"code\">${code}</div>\n  </div>\n  \n  <div class=\"warning\">\n    <strong>⏱ Lưu ý quan trọng:</strong><br>\n    • Mã có hiệu lực trong <strong>${ttlMinutes} phút</strong><br>\n    • Vui lòng không chia sẻ mã này cho bất kỳ ai<br>\n    • Nếu bạn không yêu cầu mã này, hãy bỏ qua email\n  </div>\n  \n  ${attemptsRemaining > 0 ? `<div class=\"attempts\">\n    <strong>📊 Số lần yêu cầu còn lại:</strong> ${attemptsRemaining}/3<br>\n    (Giới hạn reset sau 30 phút)\n  </div>` : ''}\n  \n  <div class=\"footer\">\n    <p>Trân trọng,<br>\n    <strong>Đội ngũ QLTN</strong> - Hệ thống quản lý trọ</p>\n  </div>\n</body>\n</html>`\n  }\n}];"
+      },
+      "id": "prepare-code-payload",
+      "name": "Prepare Verification Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, -120]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.success }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check-success",
+      "name": "Check Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, -120]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "fromEmail": "={{ $env.GMAIL_FROM_EMAIL || 'terrybin123@gmail.com' }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send Verification Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1140, -220],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "AiJiKZnO7iudNRu5",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"Mã xác minh đã được gửi đến email của bạn\",\n  \"expiresAtUtc\": $json.expiresAtUtc,\n  \"expiresInSeconds\": $json.expiresInSeconds,\n  \"attemptsRemaining\": $json.attemptsRemaining\n}",
+        "options": {}
+      },
+      "id": "respond-success",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1380, -220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": "={{ $json.rateLimited ? 429 : 400 }}"
+        }
+      },
+      "id": "respond-error",
+      "name": "Respond Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1140, -20]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email/verify-code",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "verify-code-webhook",
+      "name": "Verify Code Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [420, 180],
+      "webhookId": "email-verify-code"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Enhanced verify với brute force protection\nconst item = $input.first();\nconst payload = (item.json.body ?? item.json) || {};\nconst email = String(payload.email || '').trim().toLowerCase();\nconst code = String(payload.code || '').trim();\n\nif (!email || !code) {\n  return [{ json: { success: false, status: 'invalid', message: 'Thiếu email hoặc mã xác minh.' } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.codes ??= {};\nconst ticket = staticData.codes[email];\nconst now = Date.now();\n\nif (!ticket) {\n  return [{ json: { \n    success: false, \n    status: 'not_requested', \n    message: 'Không tìm thấy mã xác minh.\\nVui lòng yêu cầu mã mới.' \n  }}];\n}\n\nif (ticket.expiresAt <= now) {\n  delete staticData.codes[email];\n  return [{ json: { \n    success: false, \n    status: 'expired', \n    message: 'Mã xác minh đã hết hạn.\\nVui lòng yêu cầu mã mới.',\n    expiredAt: new Date(ticket.expiresAt).toISOString()\n  }}];\n}\n\n// Brute force protection (max 5 attempts)\nticket.attempts = (ticket.attempts || 0) + 1;\nif (ticket.attempts > 5) {\n  delete staticData.codes[email];\n  return [{ json: { \n    success: false, \n    status: 'too_many_attempts', \n    message: 'Bạn đã nhập sai quá nhiều lần.\\nVui lòng yêu cầu mã mới.',\n    attempts: ticket.attempts\n  }}];\n}\n\nif (ticket.code !== code) {\n  staticData.codes[email] = ticket; // Save updated attempts\n  const remainingAttempts = 5 - ticket.attempts;\n  return [{ json: { \n    success: false, \n    status: 'incorrect', \n    message: `Mã xác minh không chính xác.\\nCòn ${remainingAttempts} lần thử.`,\n    attemptsRemaining: remainingAttempts,\n    totalAttempts: ticket.attempts\n  }}];\n}\n\n// Success\ndelete staticData.codes[email];\nconst remainingSeconds = Math.max(0, Math.floor((ticket.expiresAt - now) / 1000));\n\nreturn [{ json: { \n  success: true, \n  status: 'success', \n  message: 'Xác minh thành công!', \n  remainingSeconds,\n  totalAttempts: ticket.attempts\n}}];"
+      },
+      "id": "evaluate-code",
+      "name": "Evaluate Verification Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 180]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond-verify",
+      "name": "Respond Verification Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [900, 180]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Request Verification Code": {
+      "main": [[{"node": "Prepare Verification Payload", "type": "main", "index": 0}]]
+    },
+    "Prepare Verification Payload": {
+      "main": [[{"node": "Check Success", "type": "main", "index": 0}]]
+    },
+    "Check Success": {
+      "main": [
+        [{"node": "Send Verification Email", "type": "main", "index": 0}],
+        [{"node": "Respond Error", "type": "main", "index": 0}]
+      ]
+    },
+    "Send Verification Email": {
+      "main": [[{"node": "Respond Success", "type": "main", "index": 0}]]
+    },
+    "Verify Code Webhook": {
+      "main": [[{"node": "Evaluate Verification Code", "type": "main", "index": 0}]]
+    },
+    "Evaluate Verification Code": {
+      "main": [[{"node": "Respond Verification Result", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "qltn-email-verification-enhanced",
+  "tags": []
+}
+

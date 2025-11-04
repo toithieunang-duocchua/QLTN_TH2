@@ -33,6 +33,7 @@
             this.panelHeader = new Guna.UI2.WinForms.Guna2Panel();
             this.lblHouseName = new System.Windows.Forms.Label();
             this.lblHouseAddress = new System.Windows.Forms.Label();
+            this.btnExportRooms = new System.Windows.Forms.Button();
             this.btnAddRoom = new System.Windows.Forms.Button();
             this.btnBack = new System.Windows.Forms.Button();
             this.panelContent.SuspendLayout();
@@ -44,12 +45,12 @@
             // 
             this.panelContent.Controls.Add(this.dataGridViewRooms);
             this.panelContent.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelContent.Location = new System.Drawing.Point(0, 80);
+            this.panelContent.Location = new System.Drawing.Point(0, 110);
             this.panelContent.Name = "panelContent";
-            this.panelContent.Padding = new System.Windows.Forms.Padding(20);
-            this.panelContent.Size = new System.Drawing.Size(1200, 620);
+            this.panelContent.Padding = new System.Windows.Forms.Padding(30, 24, 30, 32);
+            this.panelContent.Size = new System.Drawing.Size(1200, 590);
             this.panelContent.TabIndex = 0;
-            this.panelContent.BackColor = System.Drawing.Color.FromArgb(248, 249, 250);
+            this.panelContent.BackColor = System.Drawing.Color.White;
             // 
             // dataGridViewRooms
             // 
@@ -57,41 +58,43 @@
             this.dataGridViewRooms.AllowUserToDeleteRows = false;
             this.dataGridViewRooms.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
             this.dataGridViewRooms.BackgroundColor = System.Drawing.Color.White;
-            this.dataGridViewRooms.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.dataGridViewRooms.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.dataGridViewRooms.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.dataGridViewRooms.ColumnHeadersHeight = 45;
             this.dataGridViewRooms.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.dataGridViewRooms.GridColor = System.Drawing.Color.FromArgb(240, 240, 240);
-            this.dataGridViewRooms.Location = new System.Drawing.Point(20, 20);
+            this.dataGridViewRooms.GridColor = System.Drawing.Color.FromArgb(229, 231, 235);
+            this.dataGridViewRooms.Location = new System.Drawing.Point(30, 24);
             this.dataGridViewRooms.Name = "dataGridViewRooms";
             this.dataGridViewRooms.ReadOnly = true;
             this.dataGridViewRooms.RowHeadersVisible = false;
-            this.dataGridViewRooms.RowTemplate.Height = 40;
+            this.dataGridViewRooms.RowTemplate.Height = 48;
             this.dataGridViewRooms.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dataGridViewRooms.Size = new System.Drawing.Size(1160, 580);
+            this.dataGridViewRooms.Size = new System.Drawing.Size(1140, 534);
             this.dataGridViewRooms.TabIndex = 0;
             this.dataGridViewRooms.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.DataGridViewRooms_CellClick);
             // 
             // panelHeader
             // 
-            this.panelHeader.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(73)))), ((int)(((byte)(94)))));
+            this.panelHeader.BackColor = System.Drawing.Color.FromArgb(59, 130, 246);
             this.panelHeader.Controls.Add(this.lblHouseName);
             this.panelHeader.Controls.Add(this.lblHouseAddress);
+            this.panelHeader.Controls.Add(this.btnExportRooms);
             this.panelHeader.Controls.Add(this.btnAddRoom);
             this.panelHeader.Controls.Add(this.btnBack);
             this.panelHeader.Dock = System.Windows.Forms.DockStyle.Top;
             this.panelHeader.Location = new System.Drawing.Point(0, 0);
             this.panelHeader.Name = "panelHeader";
-            this.panelHeader.Size = new System.Drawing.Size(1200, 80);
+            this.panelHeader.Size = new System.Drawing.Size(1200, 110);
             this.panelHeader.TabIndex = 1;
             // 
             // lblHouseName
             // 
             this.lblHouseName.AutoSize = true;
-            this.lblHouseName.Font = new System.Drawing.Font("Segoe UI", 18F, System.Drawing.FontStyle.Bold);
+            this.lblHouseName.Font = new System.Drawing.Font("Segoe UI Semibold", 22F, System.Drawing.FontStyle.Bold);
             this.lblHouseName.ForeColor = System.Drawing.Color.White;
-            this.lblHouseName.Location = new System.Drawing.Point(20, 15);
+            this.lblHouseName.Location = new System.Drawing.Point(36, 22);
             this.lblHouseName.Name = "lblHouseName";
-            this.lblHouseName.Size = new System.Drawing.Size(85, 32);
+            this.lblHouseName.Size = new System.Drawing.Size(100, 50);
             this.lblHouseName.TabIndex = 0;
             this.lblHouseName.Text = "Nha A";
             // 
@@ -99,43 +102,63 @@
             // 
             this.lblHouseAddress.AutoSize = true;
             this.lblHouseAddress.Font = new System.Drawing.Font("Segoe UI", 10F);
-            this.lblHouseAddress.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(189)))), ((int)(((byte)(195)))), ((int)(((byte)(199)))));
-            this.lblHouseAddress.Location = new System.Drawing.Point(20, 50);
+            this.lblHouseAddress.ForeColor = System.Drawing.Color.White;
+            this.lblHouseAddress.Location = new System.Drawing.Point(40, 74);
             this.lblHouseAddress.Name = "lblHouseAddress";
-            this.lblHouseAddress.Size = new System.Drawing.Size(200, 19);
+            this.lblHouseAddress.Size = new System.Drawing.Size(200, 23);
             this.lblHouseAddress.TabIndex = 1;
             this.lblHouseAddress.Text = "19 Nguyen Thi Thap, Quan 7";
+            // 
+            // btnExportRooms
+            // 
+            this.btnExportRooms.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnExportRooms.BackColor = System.Drawing.Color.FromArgb(16, 185, 129);
+            this.btnExportRooms.FlatAppearance.BorderSize = 0;
+            this.btnExportRooms.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnExportRooms.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnExportRooms.ForeColor = System.Drawing.Color.White;
+            this.btnExportRooms.Location = new System.Drawing.Point(716, 30);
+            this.btnExportRooms.Name = "btnExportRooms";
+            this.btnExportRooms.Size = new System.Drawing.Size(140, 50);
+            this.btnExportRooms.TabIndex = 4;
+            this.btnExportRooms.Text = "📤 Xuat file";
+            this.btnExportRooms.UseVisualStyleBackColor = false;
+            this.btnExportRooms.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnExportRooms.Click += new System.EventHandler(this.BtnExportRooms_Click);
             // 
             // btnAddRoom
             // 
             this.btnAddRoom.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnAddRoom.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(204)))), ((int)(((byte)(113)))));
+            this.btnAddRoom.BackColor = System.Drawing.Color.FromArgb(37, 99, 235);
             this.btnAddRoom.FlatAppearance.BorderSize = 0;
             this.btnAddRoom.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnAddRoom.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.btnAddRoom.ForeColor = System.Drawing.Color.White;
-            this.btnAddRoom.Location = new System.Drawing.Point(1000, 20);
+            this.btnAddRoom.Location = new System.Drawing.Point(1029, 30);
             this.btnAddRoom.Name = "btnAddRoom";
-            this.btnAddRoom.Size = new System.Drawing.Size(120, 40);
+            this.btnAddRoom.Size = new System.Drawing.Size(140, 50);
             this.btnAddRoom.TabIndex = 2;
-            this.btnAddRoom.Text = "Them phong";
+            this.btnAddRoom.Text = "+ Them phong";
             this.btnAddRoom.UseVisualStyleBackColor = false;
+            this.btnAddRoom.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnAddRoom.Click += new System.EventHandler(this.BtnAddRoom_Click);
             // 
             // btnBack
             // 
             this.btnBack.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnBack.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(149)))), ((int)(((byte)(165)))), ((int)(((byte)(166)))));
-            this.btnBack.FlatAppearance.BorderSize = 0;
+            this.btnBack.BackColor = System.Drawing.Color.White;
+            this.btnBack.FlatAppearance.BorderSize = 1;
+            this.btnBack.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(209, 213, 219);
             this.btnBack.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnBack.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnBack.ForeColor = System.Drawing.Color.White;
-            this.btnBack.Location = new System.Drawing.Point(850, 20);
+            this.btnBack.ForeColor = System.Drawing.Color.FromArgb(55, 65, 81);
+            this.btnBack.Location = new System.Drawing.Point(869, 30);
             this.btnBack.Name = "btnBack";
-            this.btnBack.Size = new System.Drawing.Size(120, 40);
+            this.btnBack.Size = new System.Drawing.Size(140, 50);
             this.btnBack.TabIndex = 3;
-            this.btnBack.Text = "Quay lai";
+            this.btnBack.Text = "← Quay lai";
             this.btnBack.UseVisualStyleBackColor = false;
+            this.btnBack.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnBack.Click += new System.EventHandler(this.BtnBack_Click);
             // 
             // FormRoom
@@ -163,6 +186,7 @@
         private Guna.UI2.WinForms.Guna2Panel panelHeader;
         private System.Windows.Forms.Label lblHouseName;
         private System.Windows.Forms.Label lblHouseAddress;
+        private System.Windows.Forms.Button btnExportRooms;
         private System.Windows.Forms.Button btnAddRoom;
         private System.Windows.Forms.Button btnBack;
     }

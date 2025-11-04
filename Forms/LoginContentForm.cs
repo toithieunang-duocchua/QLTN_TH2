@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QLTN.Controls;
@@ -17,51 +18,103 @@ namespace QLTN.Forms
         private const int ContentWidth = 320;
         private static readonly Size TargetFormSize = new Size(1024, 576);
         private readonly UserService userService = new UserService();
+
+        // Windows API để set margins cho TextBox
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
+        private const int EM_SETMARGINS = 0xd3;
+        private const int EC_RIGHTMARGIN = 2;
         private Panel _mainPanel;
         private Label _titleLabel;
         private Label _phoneLabel;
         private StyledTextBox _phoneTextBox;
         private Label _passwordLabel;
+        private Panel _passwordPanel;
         private StyledTextBox _passwordTextBox;
+        private TransparentPictureBox _togglePasswordIcon;
+        private bool _isPasswordVisible = false;
         private Button _loginButton;
         private LinkLabel _forgotPasswordLink;
         private LinkLabel _registerLink;
         private Label _errorLabel;
+        private Label _capsLockWarning;
 
         public LoginContentForm()
         {
             InitializeComponent();
-            SetupForm();
+            
+            // Override BackColor khi design mode để Designer hiển thị đúng
+            if (DesignMode)
+            {
+                this.BackColor = Color.FromArgb(240, 242, 245);
+            }
+            
+            else
+            {
+                // Runtime: gọi SetupForm ngay lập tức
+                SetupForm();
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Khi design mode, không vẽ nền đen từ ThemedForm
+            if (DesignMode)
+            {
+                e.Graphics.Clear(BackColor);
+                return;
+            }
+            
+            base.OnPaintBackground(e);
         }
 
         private void SetupForm()
         {
-            Text = "Đăng nhập - Hệ thống QLTN";
-            Size = TargetFormSize;
-            MinimumSize = TargetFormSize;
+            // Chỉ chạy khi runtime, không phải design time
+            if (DesignMode) return;
+            
+            // Chỉ setup 1 lần
+            if (_isSetup) return;
+            _isSetup = true;
 
-            StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.Sizable;
-            MaximizeBox = true;
+            // Thay thế placeholder panel khi runtime
+            if (panelDesignerPlaceholder != null && Controls.Contains(panelDesignerPlaceholder))
+            {
+                Controls.Remove(panelDesignerPlaceholder);
+                panelDesignerPlaceholder.Dispose();
+            }
+
+            Text = "Đăng nhập - Hệ thống QLTN";
+            
+            // Chỉ set Size/StartPosition khi form là top-level (không bị nhúng vào panel)
+            // Khi được nhúng vào LoginForm qua AuthNavigationManager, form sẽ được set Dock.Fill
+            if (TopLevel)
+            {
+                Size = TargetFormSize;
+                MinimumSize = TargetFormSize;
+                StartPosition = FormStartPosition.CenterScreen;
+                FormBorderStyle = FormBorderStyle.Sizable;
+                MaximizeBox = true;
+            }
 
             SetupControls();
         }
 
         private void SetupControls()
         {
-            _mainPanel = CreateSurfacePanel(new Size(420, 400));
+            _mainPanel = CreateSurfacePanel(new Size(400, 480));
             _mainPanel.Anchor = AnchorStyles.None;
-            _mainPanel.MinimumSize = new Size(420, 0);
-            _mainPanel.MaximumSize = new Size(420, int.MaxValue);
+            _mainPanel.MinimumSize = new Size(400, 0);
+            _mainPanel.MaximumSize = new Size(400, int.MaxValue);
             Controls.Add(_mainPanel);
             AttachCentering(_mainPanel);
 
             _titleLabel = new Label
             {
-                Text = "Đăng nhập",
-                Font = new Font("Segoe UI", 24, FontStyle.Bold),
+                Text = "Đăng Nhập",
+                Font = new Font("Segoe UI", 26, FontStyle.Bold),
                 ForeColor = Color.White,
-                Size = new Size(_mainPanel.Width, 40),
+                Size = new Size(_mainPanel.Width, 50),
                 TextAlign = ContentAlignment.MiddleCenter
             };
             _mainPanel.Controls.Add(_titleLabel);
@@ -83,12 +136,22 @@ namespace QLTN.Forms
             _passwordLabel = CreateCenteredLabel("Mật khẩu", _mainPanel.Width, 0);
             _mainPanel.Controls.Add(_passwordLabel);
 
+            // Create password panel to hold textbox and toggle icon
+            _passwordPanel = new Panel
+            {
+                Size = new Size(ContentWidth, 36),
+                BackColor = Color.Transparent
+            };
+            _mainPanel.Controls.Add(_passwordPanel);
+
             _passwordTextBox = new StyledTextBox
             {
                 Name = "txtPassword",
                 Size = new Size(ContentWidth, 36),
                 Font = new Font("Segoe UI", 12),
-                UseSystemPasswordChar = true
+                UseSystemPasswordChar = true,
+                MaxLength = 50, // Giới hạn password 50 ký tự
+                Location = new Point(0, 0)
             };
             StyleInputTextBox(_passwordTextBox);
             _passwordTextBox.TextChanged += (s, e) =>
@@ -96,14 +159,46 @@ namespace QLTN.Forms
                 SetValidationState(_passwordTextBox, ValidationState.Neutral);
                 ClearErrorDisplay();
             };
-            _mainPanel.Controls.Add(_passwordTextBox);
+            _passwordTextBox.KeyDown += PasswordTextBox_KeyDown;
+            _passwordTextBox.KeyUp += PasswordTextBox_KeyUp;
+            _passwordPanel.Controls.Add(_passwordTextBox);
+
+            // Toggle password icon - THÊM SAU textbox để nằm trên
+            _togglePasswordIcon = new TransparentPictureBox
+            {
+                Size = new Size(24, 24),
+                Location = new Point(ContentWidth - 30, 2), // Đẩy lên Y=2
+                Cursor = Cursors.Hand,
+                SizeMode = PictureBoxSizeMode.CenterImage,
+                TabStop = false
+            };
+            UpdatePasswordIcon();
+            _togglePasswordIcon.Click += TogglePasswordIcon_Click;
+            _passwordPanel.Controls.Add(_togglePasswordIcon);
+            _togglePasswordIcon.BringToFront(); // Đưa lên trên cùng
+            
+            // Set right margin để text không bị che bởi icon
+            SendMessage(_passwordTextBox.Handle, EM_SETMARGINS, (IntPtr)EC_RIGHTMARGIN, (IntPtr)(40 << 16));
+
+            // Caps Lock warning
+            _capsLockWarning = new Label
+            {
+                Text = "⚠ Caps Lock đang bật",
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                ForeColor = Color.FromArgb(255, 167, 38),
+                BackColor = Color.Transparent,
+                Size = new Size(ContentWidth, 20),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Visible = false
+            };
+            _mainPanel.Controls.Add(_capsLockWarning);
 
             _loginButton = new Button
             {
                 Name = "btnLogin",
-                Text = "Đăng nhập",
-                Size = new Size(ContentWidth, 42),
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Text = "Đăng Nhập",
+                Size = new Size(ContentWidth, 44),
+                Font = new Font("Segoe UI", 13, FontStyle.Bold),
                 Padding = new Padding(0, 2, 0, 2)
             };
             StylePrimaryButton(_loginButton);
@@ -111,11 +206,11 @@ namespace QLTN.Forms
             _mainPanel.Controls.Add(_loginButton);
             AcceptButton = _loginButton;
 
-            _forgotPasswordLink = CreateLinkLabel("Bạn quên mật khẩu?", 0, _mainPanel.Width);
+            _forgotPasswordLink = CreateLinkLabel("Quên mật khẩu?", 0, _mainPanel.Width);
             _forgotPasswordLink.Click += (s, e) => ShowNextForm<FormForgotPassword>();
             _mainPanel.Controls.Add(_forgotPasswordLink);
 
-            _registerLink = CreateLinkLabel("Tạo tài khoản", 0, _mainPanel.Width);
+            _registerLink = CreateLinkLabel("Chưa có tài khoản? Đăng ký ngay", 0, _mainPanel.Width);
             _registerLink.Click += (s, e) => ShowNextForm<FormRegister>();
             _mainPanel.Controls.Add(_registerLink);
 
@@ -308,15 +403,15 @@ namespace QLTN.Forms
                 return;
             }
 
-            const int panelTopPadding = 36;
-            const int titleSpacing = 60;
-            const int labelToInputSpacing = 10;
-            const int sectionSpacing = 26;
-            const int buttonSpacing = 24;
-            const int linkSpacing = 16;
-            const int errorSpacingVisible = 18;
-            const int errorSpacingHidden = 12;
-            const int bottomPadding = 30;
+            const int panelTopPadding = 30;
+            const int titleSpacing = 40;
+            const int labelToInputSpacing = 8;
+            const int sectionSpacing = 20;
+            const int buttonSpacing = 20;
+            const int linkSpacing = 12;
+            const int errorSpacingVisible = 16;
+            const int errorSpacingHidden = 10;
+            const int bottomPadding = 25;
 
             int currentY = panelTopPadding;
             int centerX = CenterContentX(_mainPanel.Width, ContentWidth);
@@ -352,12 +447,21 @@ namespace QLTN.Forms
                 currentY = _passwordLabel.Bottom + labelToInputSpacing;
             }
 
-            if (_passwordTextBox != null)
+            if (_passwordPanel != null)
             {
-                _passwordTextBox.Left = centerX;
-                _passwordTextBox.Top = currentY;
-                currentY = _passwordTextBox.Bottom + buttonSpacing;
+                _passwordPanel.Left = centerX;
+                _passwordPanel.Top = currentY;
+                currentY = _passwordPanel.Bottom + 4;
             }
+
+            if (_capsLockWarning != null && _capsLockWarning.Visible)
+            {
+                _capsLockWarning.Left = centerX;
+                _capsLockWarning.Top = currentY;
+                currentY = _capsLockWarning.Bottom + 8;
+            }
+            
+            currentY += buttonSpacing - 4;
 
             if (_loginButton != null)
             {
@@ -440,6 +544,78 @@ namespace QLTN.Forms
             AuthNavigationManager.Navigate(form, this);
         }
 
+        private void TogglePasswordIcon_Click(object sender, EventArgs e)
+        {
+            _isPasswordVisible = !_isPasswordVisible;
+            _passwordTextBox.UseSystemPasswordChar = !_isPasswordVisible;
+            UpdatePasswordIcon();
+        }
+
+        private void UpdatePasswordIcon()
+        {
+            if (_togglePasswordIcon == null) return;
+
+            _togglePasswordIcon.Image?.Dispose();
+            
+            // Draw eye icon - đơn giản, nét 2px
+            Bitmap icon = new Bitmap(24, 24);
+            using (Graphics g = Graphics.FromImage(icon))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent); // Trong suốt - không có nền
+                
+                Color iconColor = Color.FromArgb(180, 180, 180); // Xám sáng
+                
+                if (_isPasswordVisible)
+                {
+                    // Eye open - hiển thị password
+                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
+                    {
+                        // Vẽ hình mắt
+                        g.DrawEllipse(pen, 3, 8, 18, 10);
+                        // Vẽ đồng tử
+                        g.FillEllipse(new SolidBrush(iconColor), 9, 10, 6, 6);
+                    }
+                }
+                else
+                {
+                    // Eye closed - ẩn password
+                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
+                    {
+                        // Vẽ hình mắt
+                        g.DrawEllipse(pen, 3, 8, 18, 10);
+                        // Vẽ đường gạch chéo
+                        g.DrawLine(pen, 4, 18, 20, 6);
+                    }
+                }
+            }
+            
+            _togglePasswordIcon.Image = icon;
+        }
+
+        private void PasswordTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            UpdateCapsLockWarning();
+        }
+
+        private void PasswordTextBox_KeyUp(object sender, KeyEventArgs e)
+        {
+            UpdateCapsLockWarning();
+        }
+
+        private void UpdateCapsLockWarning()
+        {
+            if (_capsLockWarning != null)
+            {
+                bool capsLockOn = Control.IsKeyLocked(Keys.CapsLock);
+                if (_capsLockWarning.Visible != capsLockOn)
+                {
+                    _capsLockWarning.Visible = capsLockOn;
+                    ReflowLayout();
+                }
+            }
+        }
+
         void IAuthView.PrepareForDisplay()
         {
             ClearErrorDisplay();
@@ -470,18 +646,11 @@ namespace QLTN.Forms
             ReflowLayout();
         }
 
-        private void InitializeComponent()
+        private bool _isSetup = false;
+
+        private void LoginContentForm_Load(object sender, System.EventArgs e)
         {
-            SuspendLayout();
-            //
-            // LoginContentForm
-            //
-            AutoScaleDimensions = new SizeF(6F, 13F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1024, 576);
-            Name = "LoginContentForm";
-            Text = "Đăng nhập";
-            ResumeLayout(false);
+            // Không cần gọi SetupForm ở đây vì đã gọi trong constructor
         }
     }
 }

@@ -74,7 +74,9 @@
     <Compile Include="API\N8n\N8nVietQRClient.cs" />
     <Compile Include="API\VietQR\VietQRApiClient.cs" />
     <Compile Include="Database\DatabaseConnection.cs" />
-    <Compile Include="Controls\HouseContextHeader.cs" />
+    <Compile Include="Controls\HouseContextHeader.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="Controls\LargeRadioButton.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -87,14 +89,23 @@
     <Compile Include="Forms\FormForgotPassword.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\FormForgotPassword.Designer.cs">
+      <DependentUpon>FormForgotPassword.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\AuthNavigationManager.cs" />
     <Compile Include="Forms\IAuthView.cs" />
     <Compile Include="Forms\IHouseAware.cs" />
     <Compile Include="Forms\LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\LoginForm.Designer.cs">
+      <DependentUpon>LoginForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\LoginContentForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\LoginContentForm.Designer.cs">
+      <DependentUpon>LoginContentForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\FormMainSystem.cs">
       <SubType>Form</SubType>
@@ -195,6 +206,18 @@
     <Compile Include="Forms\MainPaymentsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\FormPayment.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormPayment.Designer.cs">
+      <DependentUpon>FormPayment.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FormPaymentInf.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormPaymentInf.Designer.cs">
+      <DependentUpon>FormPaymentInf.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\MainReportsForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -219,11 +242,20 @@
     <Compile Include="Forms\FormRegister.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\FormRegister.Designer.cs">
+      <DependentUpon>FormRegister.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\FormResetPassword.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\FormResetPassword.Designer.cs">
+      <DependentUpon>FormResetPassword.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\FormVerification.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FormVerification.Designer.cs">
+      <DependentUpon>FormVerification.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\GraphicsPathExtensions.cs" />
     <Compile Include="Models\ForgotPasswordRequest.cs" />
@@ -240,10 +272,12 @@
     <Compile Include="Models\ContractFilter.cs" />
     <Compile Include="Models\ContractListItem.cs" />
     <Compile Include="Models\ContractQueryResult.cs" />
+    <Compile Include="Models\Payments.cs" />
     <Compile Include="Services\EmailVerificationService.cs" />
     <Compile Include="Services\AuditLogger.cs" />
     <Compile Include="Services\ApplicationManager.cs" />
     <Compile Include="Services\SessionManager.cs" />
+    <Compile Include="Services\IdleTimeoutManager.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\PaymentService.cs" />
     <Compile Include="Services\VietQRBankService.cs" />
@@ -258,6 +292,12 @@
     <Compile Include="Utilities\EmailValidator.cs" />
     <Compile Include="Utilities\InputSanitizer.cs" />
     <Compile Include="Utilities\PasswordHasher.cs" />
+    <EmbeddedResource Include="Forms\LoginContentForm.resx">
+      <DependentUpon>LoginContentForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\LoginForm.resx">
+      <DependentUpon>LoginForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormRegister.resx">
       <DependentUpon>FormRegister.cs</DependentUpon>
     </EmbeddedResource>
@@ -290,6 +330,12 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormEditContract.resx">
       <DependentUpon>FormEditContract.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FormPayment.resx">
+      <DependentUpon>FormPayment.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FormPaymentInf.resx">
+      <DependentUpon>FormPaymentInf.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormMainSystem.resx">
       <DependentUpon>FormMainSystem.cs</DependentUpon>

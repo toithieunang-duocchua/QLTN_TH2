@@ -1,0 +1,186 @@
+{
+  "name": "QLTN - Email Verification (API)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email/request-code",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "request-code-webhook",
+      "name": "Request Verification Code",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        420,
+        -120
+      ],
+      "webhookId": "email-request-code"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst payload = (item.json.body ?? item.json) || {};\nconst email = String(payload.email || '').trim().toLowerCase();\n\nif (!email) {\n  throw new Error('Thiếu email trong payload.');\n}\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.codes ??= {};\n\n// Tạo mã xác minh 6 chữ số\nconst code = Math.floor(100000 + Math.random() * 900000).toString();\n\n// Thời hạn hiệu lực (5 phút)\nconst ttlMinutes = Number($env.EMAIL_CODE_TTL_MINUTES ?? 5);\nconst now = Date.now();\nconst expiresAt = now + ttlMinutes * 60 * 1000;\n\nstaticData.codes[email] = {\n  code,\n  expiresAt,\n  createdAt: now\n};\n\nconst expiresAtIso = new Date(expiresAt).toISOString();\n\nreturn [\n  {\n    json: {\n      email,\n      code,\n      expiresAtUtc: expiresAtIso,\n      expiresInSeconds: Math.max(0, Math.floor((expiresAt - now) / 1000)),\n      subject: 'Mã xác minh QLTN',\n      htmlBody: `<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;color:#333;\">\n        <h2 style=\"color:#2a4365;margin-bottom:16px;\">Mã xác minh của bạn</h2>\n        <p>Xin chào,</p>\n        <p>Mã xác minh cho email <strong>${email}</strong> là:</p>\n        <p style=\"font-size:28px;font-weight:bold;letter-spacing:6px;color:#1a365d;\">${code}</p>\n        <p>Mã có hiệu lực trong <strong>${ttlMinutes} phút</strong>. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>\n        <p>Nếu bạn không yêu cầu mã này, hãy bỏ qua email.</p>\n        <hr style=\"margin:24px 0;border:none;border-top:1px solid #e2e8f0;\" />\n        <p style=\"font-size:12px;color:#718096;\">QLTN - Hệ thống quản lý trọ.</p>\n      </body></html>`\n    }\n  }\n];"
+      },
+      "id": "prepare-code-payload",
+      "name": "Prepare Verification Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "fromEmail": "={{ $env.GMAIL_FROM_EMAIL || 'terrybin123@gmail.com' }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send Verification Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        -120
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "__REPLACE_WITH_GMAIL_OAUTH_CREDENTIAL_ID__",
+          "name": "Gmail OAuth2 (New Account)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"Verification code sent successfully\",\n  \"expiresAtUtc\": $json.expiresAtUtc,\n  \"expiresInSeconds\": $json.expiresInSeconds\n}",
+        "options": {}
+      },
+      "id": "respond-request",
+      "name": "Respond Verification Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1140,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "email/verify-code",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "verify-code-webhook",
+      "name": "Verify Code Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        420,
+        120
+      ],
+      "webhookId": "email-verify-code"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst payload = (item.json.body ?? item.json) || {};\nconst email = String(payload.email || '').trim().toLowerCase();\nconst code = String(payload.code || '').trim();\n\nif (!email || !code) {\n  return [{ json: { success: false, status: 'invalid', message: 'Thiếu email hoặc mã xác minh.' } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.codes ??= {};\nconst ticket = staticData.codes[email];\nconst now = Date.now();\n\nif (!ticket) {\n  return [{ json: { success: false, status: 'not_requested', message: 'Không tìm thấy mã xác minh. Vui lòng yêu cầu mã mới.' } }];\n}\n\nif (ticket.expiresAt <= now) {\n  delete staticData.codes[email];\n  return [{ json: { success: false, status: 'expired', message: 'Mã xác minh đã hết hạn. Vui lòng yêu cầu mã mới.' } }];\n}\n\nif (ticket.code !== code) {\n  return [{ json: { success: false, status: 'incorrect', message: 'Mã xác minh không chính xác.' } }];\n}\n\ndelete staticData.codes[email];\nconst remainingSeconds = Math.max(0, Math.floor((ticket.expiresAt - now) / 1000));\n\nreturn [{ json: { success: true, status: 'success', message: 'Xác minh thành công.', remainingSeconds } }];"
+      },
+      "id": "evaluate-code",
+      "name": "Evaluate Verification Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond-verify",
+      "name": "Respond Verification Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        900,
+        120
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Request Verification Code": {
+      "main": [
+        [
+          {
+            "node": "Prepare Verification Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Verification Payload": {
+      "main": [
+        [
+          {
+            "node": "Send Verification Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Verification Email": {
+      "main": [
+        [
+          {
+            "node": "Respond Verification Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Code Webhook": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Verification Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Verification Code": {
+      "main": [
+        [
+          {
+            "node": "Respond Verification Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "",
+  "meta": {},
+  "id": "qltn-email-verification-api",
+  "tags": []
+}

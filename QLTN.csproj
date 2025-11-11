@@ -13,6 +13,7 @@
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <Deterministic>true</Deterministic>
     <GenerateResourceMSBuildArchitecture>CurrentArchitecture</GenerateResourceMSBuildArchitecture>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -28,10 +29,14 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
+    <OutputPath>bin\Release\</OutputPath>   
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Uncomment sau khi thêm file appicon.ico vào thư mục Assets -->
+    <!-- <ApplicationIcon>Assets\appicon.ico</ApplicationIcon> -->
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Guna.UI2, Version=2.0.4.7, Culture=neutral, PublicKeyToken=8b9d14aa5142e261, processorArchitecture=MSIL">
@@ -80,11 +85,23 @@
     <Compile Include="Controls\LargeRadioButton.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Controls\LargeCheckBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Controls\StyledTextBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\PasswordToggleButton.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Controls\TransitionHostPanel.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\TransparentPictureBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Controls\AdministrativeAddressSelector.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Forms\FormForgotPassword.cs">
       <SubType>Form</SubType>
@@ -161,11 +178,17 @@
     <Compile Include="Forms\FormRoom.Designer.cs">
       <DependentUpon>FormRoom.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\FormFingerprint.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\FormTenant.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\FormTenant.Designer.cs">
       <DependentUpon>FormTenant.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\UcFingerprint.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Forms\FormInfRoom.cs">
       <SubType>Form</SubType>
@@ -192,6 +215,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\MainAccountForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MainVehiclesForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\MainContractsForm.cs">
@@ -245,6 +271,9 @@
     <Compile Include="Forms\FormRegister.Designer.cs">
       <DependentUpon>FormRegister.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\IdleTimeoutPrompt.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\FormResetPassword.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -262,22 +291,33 @@
     <Compile Include="Models\LoginRequest.cs" />
     <Compile Include="Models\RegisterRequest.cs" />
     <Compile Include="Models\ResetPasswordRequest.cs" />
+    <Compile Include="Models\AccountProfile.cs" />
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\VerificationRequest.cs" />
     <Compile Include="Models\VietQRModels.cs" />
     <Compile Include="Models\House.cs" />
+    <Compile Include="Models\HouseRoomExportRow.cs" />
     <Compile Include="Models\Room.cs" />
     <Compile Include="Models\Tenant.cs" />
+    <Compile Include="Models\FingerprintEnrollment.cs" />
+    <Compile Include="Models\FingerprintInviteRequest.cs" />
+    <Compile Include="Models\FingerprintRoom.cs" />
+    <Compile Include="Models\FingerprintStatus.cs" />
     <Compile Include="Models\Contract.cs" />
     <Compile Include="Models\ContractFilter.cs" />
     <Compile Include="Models\ContractListItem.cs" />
     <Compile Include="Models\ContractQueryResult.cs" />
     <Compile Include="Models\Payments.cs" />
+    <Compile Include="Models\ProvinceModels.cs" />
     <Compile Include="Services\EmailVerificationService.cs" />
     <Compile Include="Services\AuditLogger.cs" />
     <Compile Include="Services\ApplicationManager.cs" />
     <Compile Include="Services\SessionManager.cs" />
     <Compile Include="Services\IdleTimeoutManager.cs" />
+    <Compile Include="Services\FingerprintEnrollmentService.cs" />
+    <Compile Include="Services\FingerprintIntegrationSettings.cs" />
+    <Compile Include="Services\FingerprintInviteService.cs" />
+    <Compile Include="Services\AccountService.cs" />
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\PaymentService.cs" />
     <Compile Include="Services\VietQRBankService.cs" />
@@ -287,11 +327,16 @@
     <Compile Include="Services\TenantService.cs" />
     <Compile Include="Services\ContractService.cs" />
     <Compile Include="Services\ContractMonitorService.cs" />
+    <Compile Include="Services\VietnamProvinceService.cs" />
+    <Compile Include="Services\HttpImageLoader.cs" />
+    <Compile Include="Services\MessageFormatter.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Utilities\EmailValidator.cs" />
     <Compile Include="Utilities\InputSanitizer.cs" />
     <Compile Include="Utilities\PasswordHasher.cs" />
+    <Compile Include="Utilities\ResponsiveLayoutHelper.cs" />
+    <Compile Include="Utilities\PasswordStrengthHelper.cs" />
     <EmbeddedResource Include="Forms\LoginContentForm.resx">
       <DependentUpon>LoginContentForm.cs</DependentUpon>
     </EmbeddedResource>
@@ -312,6 +357,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormHouseManagement.resx">
       <DependentUpon>FormHouseManagement.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\MainAccountForm.resx">
+      <DependentUpon>MainAccountForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\FormRoom.resx">
       <DependentUpon>FormRoom.cs</DependentUpon>
@@ -364,6 +412,15 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Uncomment sau khi thêm file appicon.ico để làm icon ứng dụng -->
+    <!--
+    <Content Include="Assets\appicon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    -->
+    <Content Include="Assets\qltn.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Assets\main_background.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -372,4 +429,14 @@
     </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <PropertyGroup>
+    <KillQltnBeforeBuild Condition="'$(KillQltnBeforeBuild)'==''">true</KillQltnBeforeBuild>
+  </PropertyGroup>
+  <Target Name="KillRunningQltnProcess"
+          BeforeTargets="Build"
+          Condition="'$(OS)'=='Windows_NT' and '$(KillQltnBeforeBuild)'=='true'">
+    <Message Text="Ensuring previous QLTN.exe instance is closed..." Importance="low" />
+    <Exec Command="taskkill /F /IM QLTN.exe &gt;NUL 2&gt;NUL" ContinueOnError="true" />
+  </Target>
 </Project>
+

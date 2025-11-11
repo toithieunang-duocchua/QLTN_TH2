@@ -180,6 +180,7 @@ SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
             room.Id = newId;
             room.Code = code;
+            AuditLogger.LogRoomCreated(newId, room.HouseId, code);
             return newId;
         }
 
@@ -228,6 +229,7 @@ WHERE id = @Id";
             };
 
             DatabaseConnection.Instance.ExecuteNonQuery(query, parameters);
+            AuditLogger.LogRoomUpdated(room.Id, code);
         }
 
         public void UpdateRoomStatus(int roomId, RoomStatus status)
@@ -263,7 +265,7 @@ WHERE id = @Id";
                 Status = status,
                 Amenities = row.Field<string>("noiThat") ?? string.Empty,
                 Notes = row.Field<string>("ghiChu") ?? string.Empty,
-                CreatedAt = row.Field<DateTime>("ngayTao"),
+                CreatedAt = row.Field<DateTime?>("ngayTao") ?? DateTime.MinValue,
                 UpdatedAt = row.Field<DateTime?>("ngayCapNhat")
             };
         }

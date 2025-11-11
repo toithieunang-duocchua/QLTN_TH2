@@ -1,7 +1,9 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QLTN.Controls;
@@ -14,26 +16,35 @@ namespace QLTN.Forms
     {
         private const int ContentWidth = 320;
         private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
+        private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
+        private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
+        private static readonly Color AccentGlowSecondary = Color.FromArgb(95, 56, 189, 248);
+        private static readonly Color PanelFillTop = Color.FromArgb(210, 30, 41, 92);
+        private static readonly Color PanelFillBottom = Color.FromArgb(190, 18, 24, 61);
+        private static readonly Color PanelBorderColor = Color.FromArgb(140, 180, 198, 255);
 
         private readonly UserService userService = new UserService();
 
-        // Windows API để set margins cho TextBox
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
-        private const int EM_SETMARGINS = 0xd3;
-        private const int EC_RIGHTMARGIN = 2;
-
+        private ToolTip uiTip;
+        private Panel mainPanel;
+        private Label titleLabel;
+        private Label nameLabel;
         private StyledTextBox nameTextBox;
+        private Label phoneLabel;
         private StyledTextBox phoneTextBox;
+        private Label emailLabel;
         private StyledTextBox emailTextBox;
-        private Panel passwordPanel;
+        private Label passwordLabel;
+        private Panel passwordInputPanel;
         private StyledTextBox passwordTextBox;
-        private TransparentPictureBox togglePasswordIcon;
-        private bool isPasswordVisible = false;
+        private PasswordToggleButton passwordToggle;
         private Label strengthLabel;
         private Label capsLockWarning;
+        private FlowLayoutPanel genderPanel;
         private LargeRadioButton maleRadio;
         private LargeRadioButton femaleRadio;
+        private Panel termsPanel;
         private CheckBox termsCheckbox;
         private Button registerButton;
         private LinkLabel backLinkLabel;
@@ -42,58 +53,74 @@ namespace QLTN.Forms
         public FormRegister()
         {
             InitializeComponent();
-            
-            // Override BackColor khi design mode d? Designer hi?n th? d�ng
+
             if (DesignMode)
             {
-                this.BackColor = Color.FromArgb(240, 242, 245);
+                BackColor = Color.FromArgb(240, 242, 245);
             }
             else
             {
-                // Runtime: g?i SetupForm ngay l?p t?c
                 SetupForm();
             }
         }
 
+        protected override Color BackgroundGradientTopColor => GradientTopColor;
+        protected override Color BackgroundGradientBottomColor => GradientBottomColor;
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            // Khi design mode, kh�ng v? n?n den t? ThemedForm
             if (DesignMode)
             {
                 e.Graphics.Clear(BackColor);
                 return;
             }
-            
+
             base.OnPaintBackground(e);
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+            DrawAccentGlow(e.Graphics, new RectangleF(-0.28f * width, -0.40f * height, width * 0.9f, height * 1.1f), AccentGlowPrimary);
+            DrawAccentGlow(e.Graphics, new RectangleF(width * 0.35f, height * 0.30f, width * 0.95f, height * 1.05f), AccentGlowSecondary);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            const Keys modifiers = Keys.Alt | Keys.Control;
+            if ((keyData & Keys.KeyCode) == Keys.Enter && (keyData & modifiers) == Keys.None)
+            {
+                Control active = ActiveControl;
+                if (active is CheckBox || active is LinkLabel)
+                {
+                    return base.ProcessCmdKey(ref msg, keyData);
+                }
+
+                HandleEnterKeyPress();
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private bool _isSetup = false;
 
         private void FormRegister_Load(object sender, System.EventArgs e)
         {
-            // Kh�ng c?n g?i SetupForm ? d�y v� d� g?i trong constructor
+            // Already called in constructor
         }
 
         private void SetupForm()
         {
-            // Ch? ch?y khi runtime, kh�ng ph?i design time
             if (DesignMode) return;
-            
-            // Ch? setup 1 l?n
             if (_isSetup) return;
             _isSetup = true;
 
-            // Thay th? placeholder panel khi runtime
             if (panelDesignerPlaceholder != null && Controls.Contains(panelDesignerPlaceholder))
             {
                 Controls.Remove(panelDesignerPlaceholder);
                 panelDesignerPlaceholder.Dispose();
             }
 
-            Text = "�ang k� - H? th?ng QLTN";
-            
-            // Ch? set Size/StartPosition khi form l� top-level (kh�ng b? nh�ng v�o panel)
-            // Khi du?c nh�ng v�o LoginForm qua AuthNavigationManager, form s? du?c set Dock.Fill
+            Text = "Đăng ký - Hệ thống QLTN";
+
             if (TopLevel)
             {
                 Size = TargetFormSize;
@@ -108,210 +135,347 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
-            FlowLayoutPanel flow = CreateCenteredContentPanel(
-                width: 400,
-                out Panel surfacePanel,
-                padding: new Padding(32, 18, 32, 18),
-                heightRatio: 0.96);
+            mainPanel = CreateAuthFrostedPanel(new Size(420, 650), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
+            mainPanel.Anchor = AnchorStyles.None;
+            mainPanel.MinimumSize = new Size(420, 0);
+            mainPanel.MaximumSize = new Size(420, int.MaxValue);
+            Controls.Add(mainPanel);
+            AttachCentering(mainPanel);
 
-
-            SuspendLayout();
-            surfacePanel.SuspendLayout();
-            flow.SuspendLayout();
-
-            try
+            titleLabel = new Label
             {
-                Label titleLabel = new Label
-                {
-                    Text = "Đăng Ký Tài Khoản",
-                    Font = new Font("Segoe UI", 22, FontStyle.Bold),
-                    ForeColor = Color.White,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Size = new Size(ContentWidth, 40),
-                    Margin = new Padding(0, 0, 0, 10)
-                };
-                flow.Controls.Add(titleLabel);
+                Text = "Đăng Ký Tài Khoản",
+                Font = new Font("Segoe UI", 24, FontStyle.Bold),
+                ForeColor = Color.FromArgb(240, 244, 255),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Size = new Size(mainPanel.Width, 50)
+            };
+            mainPanel.Controls.Add(titleLabel);
 
-                nameTextBox = CreateInput("txtName");
-                nameTextBox.MaxLength = 100; // Giới hạn tên 100 ký tự
-                flow.Controls.Add(CreateFieldGroup("Họ và tên", nameTextBox, ContentWidth, bottomMargin: 8));
+            nameLabel = CreateCenteredLabel("Họ và tên", mainPanel.Width, 0);
+            mainPanel.Controls.Add(nameLabel);
 
-                phoneTextBox = CreateInput("txtPhone");
-                phoneTextBox.MaxLength = 10; // Giới hạn 10 số
-                phoneTextBox.TextChanged += PhoneTextBox_TextChanged;
-                flow.Controls.Add(CreateFieldGroup("Số điện thoại", phoneTextBox, ContentWidth, bottomMargin: 8));
+            nameTextBox = CreateInput("txtName");
+            nameTextBox.MaxLength = 100;
+            mainPanel.Controls.Add(nameTextBox);
 
-                emailTextBox = CreateInput("txtEmail");
-                emailTextBox.MaxLength = 100; // Giới hạn email 100 ký tự
-                flow.Controls.Add(CreateFieldGroup("Địa chỉ Email", emailTextBox, ContentWidth, bottomMargin: 8));
+            phoneLabel = CreateCenteredLabel("Số điện thoại", mainPanel.Width, 0);
+            mainPanel.Controls.Add(phoneLabel);
 
-                // Password with toggle visibility
-                Label passwordLabel = new Label
-                {
-                    Text = "Mật khẩu",
-                    Font = new Font("Segoe UI", 10),
-                    ForeColor = SecondaryTextColor,
-                    BackColor = Color.Transparent,
-                    Size = new Size(ContentWidth, 20),
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Margin = new Padding(0, 0, 0, 4)
-                };
-                flow.Controls.Add(passwordLabel);
+            phoneTextBox = CreateInput("txtPhone");
+            phoneTextBox.MaxLength = 10;
+            phoneTextBox.TextChanged += PhoneTextBox_TextChanged;
+            mainPanel.Controls.Add(phoneTextBox);
 
-                passwordPanel = new Panel
-                {
-                    Size = new Size(ContentWidth, 36),
-                    BackColor = Color.Transparent,
-                    Margin = new Padding(0, 0, 0, 4)
-                };
+            emailLabel = CreateCenteredLabel("Địa chỉ Email", mainPanel.Width, 0);
+            mainPanel.Controls.Add(emailLabel);
 
-                passwordTextBox = CreateInput("txtPassword");
-                passwordTextBox.Size = new Size(ContentWidth, 36);
-                passwordTextBox.UseSystemPasswordChar = true;
-                passwordTextBox.MaxLength = 50; // Giới hạn password 50 ký tự
-                passwordTextBox.Location = new Point(0, 0);
-                passwordTextBox.TextChanged += PasswordTextBox_TextChanged;
-                passwordTextBox.KeyDown += PasswordTextBox_KeyDown;
-                passwordTextBox.KeyUp += PasswordTextBox_KeyUp;
-                passwordPanel.Controls.Add(passwordTextBox);
+            emailTextBox = CreateInput("txtEmail");
+            emailTextBox.MaxLength = 100;
+            mainPanel.Controls.Add(emailTextBox);
 
-                // Toggle password icon - THÊM SAU textbox để nằm trên
-                togglePasswordIcon = new TransparentPictureBox
-                {
-                    Size = new Size(24, 24),
-                    Location = new Point(ContentWidth - 30, 2), // Đẩy lên Y=2
-                    Cursor = Cursors.Hand,
-                    SizeMode = PictureBoxSizeMode.CenterImage,
-                    TabStop = false
-                };
-                UpdatePasswordIcon();
-                togglePasswordIcon.Click += TogglePasswordIcon_Click;
-                passwordPanel.Controls.Add(togglePasswordIcon);
-                togglePasswordIcon.BringToFront(); // Đưa lên trên cùng
-                
-                // Set right margin để text không bị che bởi icon
-                SendMessage(passwordTextBox.Handle, EM_SETMARGINS, (IntPtr)EC_RIGHTMARGIN, (IntPtr)(40 << 16));
+            passwordLabel = CreateCenteredLabel("Mật khẩu", mainPanel.Width, 0);
+            mainPanel.Controls.Add(passwordLabel);
 
-                flow.Controls.Add(passwordPanel);
+            passwordTextBox = CreateInput("txtPassword");
+            passwordTextBox.UseSystemPasswordChar = true;
+            passwordTextBox.MaxLength = 50;
+            passwordTextBox.TextChanged += PasswordTextBox_TextChanged;
+            passwordTextBox.KeyDown += PasswordTextBox_KeyDown;
+            passwordTextBox.KeyUp += PasswordTextBox_KeyUp;
+            passwordInputPanel = CreatePasswordInputContainer(passwordTextBox, ContentWidth, out passwordToggle);
+            passwordToggle.SetPasswordVisible(false);
+            passwordToggle.PasswordVisibilityChanged += PasswordToggle_PasswordVisibilityChanged;
+            mainPanel.Controls.Add(passwordInputPanel);
 
-                strengthLabel = new Label
-                {
-                    AutoSize = true,
-                    MaximumSize = new Size(ContentWidth, 0),
-                    Font = new Font("Segoe UI", 9),
-                    ForeColor = SecondaryTextColor,
-                    BackColor = Color.Transparent,
-                    Visible = false,
-                    Margin = new Padding(0, 0, 0, 4)
-                };
-                flow.Controls.Add(strengthLabel);
-
-                capsLockWarning = new Label
-                {
-                    Text = "⚠ Caps Lock đang bật",
-                    Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                    ForeColor = Color.FromArgb(255, 167, 38),
-                    BackColor = Color.Transparent,
-                    Size = new Size(ContentWidth, 20),
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Visible = false,
-                    Margin = new Padding(0, 0, 0, 8)
-                };
-                flow.Controls.Add(capsLockWarning);
-
-                FlowLayoutPanel genderPanel = new FlowLayoutPanel
-                {
-                    FlowDirection = FlowDirection.LeftToRight,
-                    AutoSize = true,
-                    AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                    WrapContents = false,
-                    BackColor = Color.Transparent,
-                    Margin = new Padding(0, 0, 0, 8)
-                };
-
-                maleRadio = new LargeRadioButton
-                {
-                    Name = "rbMale",
-                    Text = "Nam",
-                    Font = new Font("Segoe UI", 12),
-                    GlyphSize = 22,
-                    Margin = new Padding(0, 0, 30, 0),
-                    ForeColor = Color.White,
-                    BackColor = Color.Transparent, // Background trong suốt
-                    Checked = true
-                };
-                genderPanel.Controls.Add(maleRadio);
-
-                femaleRadio = new LargeRadioButton
-                {
-                    Name = "rbFemale",
-                    Text = "Nữ",
-                    Font = new Font("Segoe UI", 12),
-                    GlyphSize = 22,
-                    Margin = new Padding(0, 0, 0, 8),
-                    ForeColor = Color.White,
-                    BackColor = Color.Transparent // Background trong suốt
-                };
-                genderPanel.Controls.Add(femaleRadio);
-
-                flow.Controls.Add(genderPanel);
-
-                Panel termsPanel = BuildTermsPanel();
-                termsPanel.Margin = new Padding(0, 0, 0, 8);
-                termsCheckbox = termsPanel.Controls[0] as CheckBox;
-                flow.Controls.Add(termsPanel);
-
-                registerButton = new Button
-                {
-                    Name = "btnRegister",
-                    Text = "Đăng Ký Ngay",
-                    Size = new Size(ContentWidth, 40),
-                    Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                    Padding = new Padding(0, 2, 0, 2),
-                    Margin = new Padding(0, 0, 0, 8)
-                };
-                StylePrimaryButton(registerButton);
-                registerButton.Click += BtnRegister_Click;
-                flow.Controls.Add(registerButton);
-                AcceptButton = registerButton;
-
-                backLinkLabel = new LinkLabel
-                {
-                    Text = "Đã có tài khoản? Đăng nhập ngay",
-                    Font = new Font("Segoe UI", 10),
-                    AutoSize = false,
-                    Size = new Size(ContentWidth, 20),
-                    LinkBehavior = LinkBehavior.HoverUnderline,
-                    LinkColor = SecondaryTextColor,
-                    ActiveLinkColor = Color.White,
-                    VisitedLinkColor = SecondaryTextColor,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 4)
-                };
-                backLinkLabel.Click += (s, e) => ShowNextForm<LoginContentForm>();
-                flow.Controls.Add(backLinkLabel);
-
-                errorLabel = new Label
-                {
-                    AutoSize = true,
-                    MaximumSize = new Size(ContentWidth, 0),
-                    Font = new Font("Segoe UI", 10),
-                    ForeColor = Color.FromArgb(255, 107, 107),
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Visible = false,
-                    Margin = new Padding(0)
-                };
-                flow.Controls.Add(errorLabel);
-
-                ActiveControl = nameTextBox;
-            }
-            finally
+            strengthLabel = new Label
             {
-                flow.ResumeLayout(true);
-                surfacePanel.ResumeLayout(true);
-                ResumeLayout(true);
-                CenterControl(surfacePanel);
+                AutoSize = true,
+                MaximumSize = new Size(ContentWidth, 0),
+                Font = new Font("Segoe UI", 9),
+                ForeColor = Color.FromArgb(228, 236, 255),
+                BackColor = Color.Transparent,
+                Visible = false
+            };
+            mainPanel.Controls.Add(strengthLabel);
+
+            capsLockWarning = new Label
+            {
+                Text = "Cảnh báo: Caps Lock đang bật",
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                ForeColor = Color.FromArgb(255, 167, 38),
+                BackColor = Color.Transparent,
+                Size = new Size(ContentWidth, 20),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Visible = false
+            };
+            mainPanel.Controls.Add(capsLockWarning);
+
+            genderPanel = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                BackColor = Color.FromArgb(40, 255, 255, 255),
+                Padding = new Padding(18, 12, 18, 12)
+            };
+
+            maleRadio = new LargeRadioButton
+            {
+                Name = "rbMale",
+                Text = "Nam",
+                Font = new Font("Segoe UI", 12),
+                GlyphSize = 22,
+                Margin = new Padding(0, 0, 28, 0),
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                Checked = true,
+                Size = new Size(120, 36)
+            };
+            genderPanel.Controls.Add(maleRadio);
+
+            femaleRadio = new LargeRadioButton
+            {
+                Name = "rbFemale",
+                Text = "Nữ",
+                Font = new Font("Segoe UI", 12),
+                GlyphSize = 22,
+                Margin = new Padding(0),
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                Size = new Size(120, 36)
+            };
+            genderPanel.Controls.Add(femaleRadio);
+            mainPanel.Controls.Add(genderPanel);
+
+            termsPanel = BuildTermsPanel();
+            termsCheckbox = termsPanel.Controls.OfType<CheckBox>().FirstOrDefault();
+            mainPanel.Controls.Add(termsPanel);
+
+            registerButton = new Button
+            {
+                Name = "btnRegister",
+                Text = "Đăng Ký Ngay",
+                Size = new Size(ContentWidth, 44),
+                Font = new Font("Segoe UI", 13, FontStyle.Bold),
+                Padding = new Padding(0, 2, 0, 2),
+                Enabled = false
+            };
+            registerButton.FlatStyle = FlatStyle.Flat;
+            registerButton.FlatAppearance.BorderSize = 0;
+            registerButton.BackColor = Color.FromArgb(90, 90, 90);
+            registerButton.ForeColor = Color.White;
+            registerButton.Click += BtnRegister_Click;
+
+            if (termsCheckbox != null)
+            {
+                termsCheckbox.CheckedChanged += (s, e) =>
+                {
+                    registerButton.Enabled = termsCheckbox.Checked;
+                    registerButton.BackColor = termsCheckbox.Checked
+                        ? Color.FromArgb(59, 130, 246)
+                        : Color.FromArgb(90, 90, 90);
+                    if (!termsCheckbox.Checked && uiTip != null)
+                        uiTip.Show("Hãy đồng ý điều khoản để bật nút đăng ký", termsCheckbox, 2000);
+                };
             }
+
+            mainPanel.Controls.Add(registerButton);
+            AcceptButton = registerButton;
+
+            backLinkLabel = new LinkLabel
+            {
+                Text = "Đã có tài khoản? Đăng nhập ngay",
+                Font = new Font("Segoe UI", 10),
+                AutoSize = false,
+                Size = new Size(ContentWidth, 20),
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            StyleMutedLink(backLinkLabel);
+            backLinkLabel.ForeColor = Color.White;
+            backLinkLabel.LinkColor = Color.FromArgb(210, 219, 255);
+            backLinkLabel.ActiveLinkColor = Color.White;
+            backLinkLabel.VisitedLinkColor = Color.FromArgb(210, 219, 255);
+            backLinkLabel.Click += (s, e) => ShowNextForm<LoginContentForm>();
+            mainPanel.Controls.Add(backLinkLabel);
+
+            errorLabel = new Label
+            {
+                Name = "lblError",
+                AutoSize = true,
+                MaximumSize = new Size(ContentWidth, 0),
+                Font = new Font("Segoe UI", 10),
+                ForeColor = Color.FromArgb(255, 107, 107),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = false
+            };
+            mainPanel.Controls.Add(errorLabel);
+
+            ReflowLayout();
+            ActiveControl = nameTextBox;
+        }
+
+        private Label CreateCenteredLabel(string text, int parentWidth, int y)
+        {
+            int width = Math.Min(ContentWidth, parentWidth);
+            int left = CenterContentX(parentWidth, width);
+            return new Label
+            {
+                Text = text,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = Color.FromArgb(214, 222, 255),
+                Size = new Size(width, 20),
+                Location = new Point(left, y),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+        }
+
+        private void ReflowLayout()
+        {
+            if (mainPanel == null) return;
+
+            int centerX = CenterContentX(mainPanel.Width, ContentWidth);
+            int currentY = mainPanel.Padding.Top;
+            const int spacing = 12;
+            const int smallSpacing = 6;
+
+            if (titleLabel != null)
+            {
+                titleLabel.Left = 0;
+                titleLabel.Width = mainPanel.Width;
+                titleLabel.Top = currentY;
+                currentY = titleLabel.Bottom + 24;
+            }
+
+            if (nameLabel != null)
+            {
+                nameLabel.Left = centerX;
+                nameLabel.Top = currentY;
+                currentY = nameLabel.Bottom + smallSpacing;
+            }
+
+            if (nameTextBox != null)
+            {
+                nameTextBox.Left = centerX;
+                nameTextBox.Top = currentY;
+                currentY = nameTextBox.Bottom + spacing;
+            }
+
+            if (phoneLabel != null)
+            {
+                phoneLabel.Left = centerX;
+                phoneLabel.Top = currentY;
+                currentY = phoneLabel.Bottom + smallSpacing;
+            }
+
+            if (phoneTextBox != null)
+            {
+                phoneTextBox.Left = centerX;
+                phoneTextBox.Top = currentY;
+                currentY = phoneTextBox.Bottom + spacing;
+            }
+
+            if (emailLabel != null)
+            {
+                emailLabel.Left = centerX;
+                emailLabel.Top = currentY;
+                currentY = emailLabel.Bottom + smallSpacing;
+            }
+
+            if (emailTextBox != null)
+            {
+                emailTextBox.Left = centerX;
+                emailTextBox.Top = currentY;
+                currentY = emailTextBox.Bottom + spacing;
+            }
+
+            if (passwordLabel != null)
+            {
+                passwordLabel.Left = centerX;
+                passwordLabel.Top = currentY;
+                currentY = passwordLabel.Bottom + smallSpacing;
+            }
+
+            if (passwordInputPanel != null)
+            {
+                passwordInputPanel.Left = centerX;
+                passwordInputPanel.Top = currentY;
+                currentY = passwordInputPanel.Bottom + smallSpacing;
+            }
+
+            if (strengthLabel != null)
+            {
+                strengthLabel.Left = centerX;
+                strengthLabel.MaximumSize = new Size(ContentWidth, 0);
+                strengthLabel.Top = currentY;
+                if (strengthLabel.Visible && strengthLabel.Height > 0)
+                {
+                    currentY = strengthLabel.Bottom + smallSpacing;
+                }
+                else
+                {
+                    currentY += 4;
+                }
+            }
+
+            if (capsLockWarning != null)
+            {
+                capsLockWarning.Left = centerX;
+                capsLockWarning.Top = currentY;
+                if (capsLockWarning.Visible)
+                {
+                    currentY = capsLockWarning.Bottom + smallSpacing;
+                }
+            }
+
+            if (genderPanel != null)
+            {
+                genderPanel.Left = centerX;
+                genderPanel.Top = currentY;
+                currentY = genderPanel.Bottom + spacing;
+            }
+
+            if (termsPanel != null)
+            {
+                termsPanel.Left = centerX;
+                termsPanel.Top = currentY;
+                currentY = termsPanel.Bottom + spacing;
+            }
+
+            if (registerButton != null)
+            {
+                registerButton.Left = centerX;
+                registerButton.Top = currentY;
+                currentY = registerButton.Bottom + spacing;
+            }
+
+            if (backLinkLabel != null)
+            {
+                backLinkLabel.Left = centerX;
+                backLinkLabel.Top = currentY;
+                currentY = backLinkLabel.Bottom + smallSpacing;
+            }
+
+            if (errorLabel != null)
+            {
+                errorLabel.Left = centerX;
+                errorLabel.MaximumSize = new Size(ContentWidth, 0);
+                errorLabel.Top = currentY;
+                if (errorLabel.Visible && errorLabel.Height > 0)
+                {
+                    currentY = errorLabel.Bottom + spacing;
+                }
+            }
+
+            mainPanel.Height = Math.Max(currentY + mainPanel.Padding.Bottom, mainPanel.Padding.Top);
+        }
+
+        private void HandleEnterKeyPress()
+        {
+            if (registerButton == null) return;
+            BtnRegister_Click(registerButton, EventArgs.Empty);
         }
 
         private StyledTextBox CreateInput(string name)
@@ -320,10 +484,14 @@ namespace QLTN.Forms
             {
                 Name = name,
                 Font = new Font("Segoe UI", 11),
-                Size = new Size(ContentWidth, 36),
-                Margin = new Padding(0)
+                Size = new Size(ContentWidth, 36)
             };
             StyleInputTextBox(textBox);
+            textBox.ForeColor = Color.Black;
+            textBox.BackColor = Color.White;
+            textBox.NeutralBorderColor = Color.FromArgb(150, 150, 150);
+            textBox.ErrorBorderColor = Color.FromArgb(220, 70, 70);
+            textBox.SuccessBorderColor = Color.FromArgb(70, 180, 120);
             textBox.TextChanged += (s, _) => SetValidationState((TextBox)s, ValidationState.Neutral);
             return textBox;
         }
@@ -347,6 +515,7 @@ namespace QLTN.Forms
                 strengthLabel.Visible = false;
                 strengthLabel.Text = string.Empty;
                 SetValidationState(passwordTextBox, ValidationState.Neutral);
+                ReflowLayout();
                 return;
             }
 
@@ -368,6 +537,7 @@ namespace QLTN.Forms
             }
 
             strengthLabel.Visible = true;
+            ReflowLayout();
         }
 
         private int CalculatePasswordStrength(string password)
@@ -430,7 +600,8 @@ namespace QLTN.Forms
 
             if (!acceptedTerms)
             {
-                ShowError("Vui lòng đồng ý với điều khoản sử dụng");
+                ShowError("Bạn cần đồng ý điều khoản trước khi đăng ký");
+                termsCheckbox?.Focus();
                 return;
             }
 
@@ -475,16 +646,29 @@ namespace QLTN.Forms
         {
             errorLabel.Text = message;
             errorLabel.Visible = true;
+            errorLabel.Height = MeasureLabelHeight(errorLabel, message);
+            ReflowLayout();
 
-            if (inputs == null)
-            {
-                return;
-            }
+            if (inputs == null) return;
 
             foreach (TextBox input in inputs)
             {
                 SetValidationState(input, ValidationState.Error);
             }
+        }
+
+        private int MeasureLabelHeight(Label label, string message)
+        {
+            if (label == null || string.IsNullOrEmpty(message)) return 0;
+
+            Size proposedSize = new Size(ContentWidth, int.MaxValue);
+            Size measuredSize = TextRenderer.MeasureText(
+                message,
+                label.Font,
+                proposedSize,
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+
+            return Math.Max(measuredSize.Height, label.Font.Height);
         }
 
         private void ShowNextForm<TForm>() where TForm : Form, new()
@@ -506,10 +690,22 @@ namespace QLTN.Forms
             phoneTextBox.Text = string.Empty;
             emailTextBox.Text = string.Empty;
             passwordTextBox.Text = string.Empty;
+            passwordTextBox.UseSystemPasswordChar = true;
+
+            passwordToggle?.SetPasswordVisible(false);
 
             maleRadio.Checked = true;
             femaleRadio.Checked = false;
-            termsCheckbox.Checked = false;
+
+            if (termsCheckbox != null)
+            {
+                termsCheckbox.Checked = false;
+            }
+            if (registerButton != null)
+            {
+                registerButton.Enabled = false;
+                registerButton.BackColor = Color.FromArgb(90, 90, 90);
+            }
 
             strengthLabel.Visible = false;
             strengthLabel.Text = string.Empty;
@@ -521,99 +717,176 @@ namespace QLTN.Forms
 
         private Panel BuildTermsPanel()
         {
-            // Main container - full width để chứa checkbox, text VÀ logo
-            Panel mainPanel = new Panel
+            const int checkboxSize = 40;
+            const int horizontalGap = 14;
+            const int topPadding = 4;
+            const int logoSize = 52;
+
+            Panel panel = new Panel
             {
                 Width = ContentWidth,
-                Height = 60, // Đủ cao cho logo
-                BackColor = Color.Transparent
+                Height = checkboxSize + topPadding * 2,
+                BackColor = Color.Transparent,
+                Padding = Padding.Empty
             };
 
-            // Checkbox bên trái
             CheckBox checkBox = new CheckBox
             {
+                Name = "chkTerms",
                 AutoSize = false,
-                Size = new Size(32, 32), // To lên từ 24x24 → 32x32
-                Location = new Point(0, 0),
+                Size = new Size(checkboxSize, checkboxSize),
+                Location = new Point(0, topPadding),
                 BackColor = Color.Transparent,
-                Margin = new Padding(0),
                 Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.System // Style to hơn
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 18)
             };
-            mainPanel.Controls.Add(checkBox);
+            checkBox.FlatAppearance.BorderSize = 2;
+            checkBox.FlatAppearance.BorderColor = Color.FromArgb(140, 140, 140);
+            checkBox.FlatAppearance.CheckedBackColor = Color.Transparent;
+            checkBox.FlatAppearance.MouseOverBackColor = Color.FromArgb(20, 255, 255, 255);
+            checkBox.FlatAppearance.MouseDownBackColor = Color.FromArgb(30, 255, 255, 255);
+            panel.Controls.Add(checkBox);
 
-            // Text điều khoản giữa
-            FlowLayoutPanel links = new FlowLayoutPanel
+            if (uiTip == null)
             {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                MaximumSize = new Size(180, 0), // Thu hẹp lại để có chỗ cho logo
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
-                Location = new Point(checkBox.Right + 8, 4),
-                BackColor = Color.Transparent,
-                Margin = new Padding(0)
-            };
-
-            links.Controls.Add(CreateTermLabel("Tôi đã đọc và đồng ý với các "));
-            LinkLabel contractLink = CreateTermLink("điều khoản hợp đồng");
-            contractLink.LinkClicked += (s, _) => MessageBox.Show(GetContractTermsContent(), "Điều Khoản Hợp Đồng", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            links.Controls.Add(contractLink);
-            links.Controls.Add(CreateTermLabel(" và các "));
-            LinkLabel softwareLink = CreateTermLink("điều khoản phần mềm sử dụng");
-            softwareLink.LinkClicked += (s, _) => MessageBox.Show(GetSoftwareTermsContent(), "Điều Khoản Phần Mềm", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            links.Controls.Add(softwareLink);
-            links.Controls.Add(CreateTermLabel("."));
-
-            mainPanel.Controls.Add(links);
-
-            // Logo bên phải - hình vuông
-            string logoPath = Path.Combine(Application.StartupPath, "Assets", "logo.png");
-            if (File.Exists(logoPath))
-            {
-                PictureBox logoPicture = new PictureBox
+                uiTip = new ToolTip
                 {
-                    Image = Image.FromFile(logoPath),
+                    AutomaticDelay = 200,
+                    UseFading = true,
+                    UseAnimation = true,
+                    ShowAlways = true
+                };
+            }
+            uiTip.SetToolTip(checkBox, "Vui lòng đồng ý điều khoản để tiếp tục");
+
+            string logoPath = Path.Combine(Application.StartupPath, "Assets", "qltn.png");
+            bool hasLogo = File.Exists(logoPath);
+
+            int contentWidth = panel.Width - checkBox.Width - horizontalGap;
+            contentWidth = Math.Max(contentWidth, 140);
+
+            Panel contentPanel = new Panel
+            {
+                BackColor = Color.Transparent,
+                Location = new Point(checkBox.Right + horizontalGap, topPadding),
+                Size = new Size(contentWidth, 1)
+            };
+            panel.Controls.Add(contentPanel);
+
+            int textWidth = contentWidth;
+            PictureBox logoPicture = null;
+            if (hasLogo)
+            {
+                logoPicture = new PictureBox
+                {
+                    Image = new Bitmap(logoPath),
                     SizeMode = PictureBoxSizeMode.Zoom,
-                    Size = new Size(60, 60), // Logo vuông 60x60
-                    Location = new Point(ContentWidth - 64, 0), // Bên phải cùng
+                    Size = new Size(logoSize, logoSize),
+                    Location = new Point(contentWidth - logoSize, 0),
                     BackColor = Color.Transparent,
                     Cursor = Cursors.Hand
                 };
-                
-                // Click logo để xem thông tin
-                logoPicture.Click += (s, e) => MessageBox.Show("QLTN - Hệ Thống Quản Lý Trọ\nVersion 1.0.0", "Thông Tin", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                
-                mainPanel.Controls.Add(logoPicture);
+                logoPicture.Click += (s, e) =>
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = logoPath,
+                            UseShellExecute = true
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Không thể mở logo: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+                contentPanel.Controls.Add(logoPicture);
+                textWidth = logoPicture.Left - 12;
             }
 
-            return mainPanel;
-        }
+            textWidth = Math.Max(textWidth, 140);
+            string termsText = "Tôi đã đọc và đồng ý với các điều khoản hợp đồng và các điều khoản phần mềm sử dụng.";
 
-        private Label CreateTermLabel(string text)
-        {
-            return new Label
+            LinkLabel termsLink = new LinkLabel
             {
-                Text = text,
-                Font = new Font("Segoe UI", 9),
-                ForeColor = SecondaryTextColor,
                 AutoSize = true,
-                BackColor = Color.Transparent
+                MaximumSize = new Size(textWidth, 0),
+                Font = new Font("Segoe UI", 9),
+                ForeColor = Color.FromArgb(214, 222, 255),
+                LinkColor = Color.FromArgb(120, 200, 255),
+                ActiveLinkColor = Color.FromArgb(150, 220, 255),
+                VisitedLinkColor = Color.FromArgb(120, 200, 255),
+                Text = termsText,
+                Location = new Point(0, 0),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false
             };
-        }
 
-        private LinkLabel CreateTermLink(string text)
-        {
-            return new LinkLabel
+            termsLink.Links.Clear();
+            int contractStart = termsText.IndexOf("điều khoản hợp đồng", StringComparison.Ordinal);
+            if (contractStart >= 0)
             {
-                Text = text,
-                Font = new Font("Segoe UI", 9),
-                LinkColor = Color.FromArgb(0, 191, 255),
-                ActiveLinkColor = Color.FromArgb(30, 144, 255),
-                VisitedLinkColor = Color.FromArgb(0, 191, 255),
-                AutoSize = true,
-                Cursor = Cursors.Hand
+                termsLink.Links.Add(contractStart, "điều khoản hợp đồng".Length, "contract");
+            }
+
+            int softwareStart = termsText.IndexOf("điều khoản phần mềm sử dụng", StringComparison.Ordinal);
+            if (softwareStart >= 0)
+            {
+                termsLink.Links.Add(softwareStart, "điều khoản phần mềm sử dụng".Length, "software");
+            }
+
+            termsLink.LinkBehavior = LinkBehavior.HoverUnderline;
+            bool linkActivated = false;
+
+            termsLink.LinkClicked += (s, e) =>
+            {
+                linkActivated = true;
+                try
+                {
+                    if (Equals(e.Link.LinkData, "contract"))
+                    {
+                        MessageBox.Show(GetContractTermsContent(), "Điều Khoản Hợp Đồng", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    else if (Equals(e.Link.LinkData, "software"))
+                    {
+                        MessageBox.Show(GetSoftwareTermsContent(), "Điều Khoản Phần Mềm", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+                finally
+                {
+                    e.Link.Visited = false;
+                }
             };
+
+            termsLink.Click += (s, e) =>
+            {
+                if (!linkActivated)
+                {
+                    checkBox.Checked = !checkBox.Checked;
+                }
+                linkActivated = false;
+            };
+
+            contentPanel.Controls.Add(termsLink);
+
+            contentPanel.Height = Math.Max(termsLink.Height, logoPicture?.Height ?? 0);
+            if (logoPicture != null)
+            {
+                logoPicture.Top = Math.Max((contentPanel.Height - logoPicture.Height) / 2, 0);
+            }
+
+            termsLink.Top = Math.Max((contentPanel.Height - termsLink.Height) / 2, 0);
+            checkBox.Top = topPadding + Math.Max((contentPanel.Height - checkBox.Height) / 2, 0);
+
+            panel.Height = Math.Max(checkBox.Bottom, contentPanel.Bottom) + topPadding;
+
+            checkBox.TabIndex = 500;
+            termsLink.TabIndex = 501;
+
+            return panel;
         }
 
         private string GetContractTermsContent()
@@ -670,55 +943,6 @@ namespace QLTN.Forms
                 "   Không chịu trách nhiệm về thiệt hại gián tiếp phát sinh.");
         }
 
-        private void TogglePasswordIcon_Click(object sender, EventArgs e)
-        {
-            isPasswordVisible = !isPasswordVisible;
-            passwordTextBox.UseSystemPasswordChar = !isPasswordVisible;
-            UpdatePasswordIcon();
-        }
-
-        private void UpdatePasswordIcon()
-        {
-            if (togglePasswordIcon == null) return;
-
-            togglePasswordIcon.Image?.Dispose();
-            
-            // Draw eye icon - đơn giản, nét 2px
-            Bitmap icon = new Bitmap(24, 24);
-            using (Graphics g = Graphics.FromImage(icon))
-            {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent); // Trong suốt - không có nền
-                
-                Color iconColor = Color.FromArgb(180, 180, 180); // Xám sáng
-                
-                if (isPasswordVisible)
-                {
-                    // Eye open - hiển thị password
-                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
-                    {
-                        // Vẽ hình mắt
-                        g.DrawEllipse(pen, 3, 8, 18, 10);
-                        // Vẽ đồng tử
-                        g.FillEllipse(new SolidBrush(iconColor), 9, 10, 6, 6);
-                    }
-                }
-                else
-                {
-                    // Eye closed - ẩn password
-                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
-                    {
-                        // Vẽ hình mắt
-                        g.DrawEllipse(pen, 3, 8, 18, 10);
-                        // Vẽ đường gạch chéo
-                        g.DrawLine(pen, 4, 18, 20, 6);
-                    }
-                }
-            }
-            
-            togglePasswordIcon.Image = icon;
-        }
-
         private void PasswordTextBox_KeyDown(object sender, KeyEventArgs e)
         {
             UpdateCapsLockWarning();
@@ -729,13 +953,30 @@ namespace QLTN.Forms
             UpdateCapsLockWarning();
         }
 
+        private void PasswordToggle_PasswordVisibilityChanged(object sender, bool visible)
+        {
+            if (passwordTextBox == null) return;
+
+            bool wasFocused = passwordTextBox.Focused;
+            passwordTextBox.UseSystemPasswordChar = !visible;
+
+            if (wasFocused)
+            {
+                passwordTextBox.SelectionStart = passwordTextBox.TextLength;
+            }
+        }
+
         private void UpdateCapsLockWarning()
         {
             if (capsLockWarning != null)
             {
+                bool wasVisible = capsLockWarning.Visible;
                 capsLockWarning.Visible = Control.IsKeyLocked(Keys.CapsLock);
+                if (wasVisible != capsLockWarning.Visible)
+                {
+                    ReflowLayout();
+                }
             }
         }
     }
 }
-

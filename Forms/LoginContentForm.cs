@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Drawing;
-using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QLTN.Controls;
@@ -11,6 +11,14 @@ namespace QLTN.Forms
 {
     public partial class LoginContentForm : ThemedForm, IAuthView
     {
+        private static readonly Color ContentGradientTop = Color.FromArgb(26, 32, 74);
+        private static readonly Color ContentGradientBottom = Color.FromArgb(17, 21, 54);
+        private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
+        private static readonly Color AccentGlowSecondary = Color.FromArgb(95, 56, 189, 248);
+        private static readonly Color PanelFillTop = Color.FromArgb(210, 30, 41, 92);
+        private static readonly Color PanelFillBottom = Color.FromArgb(190, 18, 24, 61);
+        private static readonly Color PanelBorderColor = Color.FromArgb(140, 180, 198, 255);
+
         /// <summary>
         /// Event được gọi khi login thành công
         /// </summary>
@@ -19,20 +27,14 @@ namespace QLTN.Forms
         private static readonly Size TargetFormSize = new Size(1024, 576);
         private readonly UserService userService = new UserService();
 
-        // Windows API để set margins cho TextBox
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, IntPtr lp);
-        private const int EM_SETMARGINS = 0xd3;
-        private const int EC_RIGHTMARGIN = 2;
         private Panel _mainPanel;
         private Label _titleLabel;
         private Label _phoneLabel;
         private StyledTextBox _phoneTextBox;
         private Label _passwordLabel;
-        private Panel _passwordPanel;
+        private Panel _passwordInputPanel;
         private StyledTextBox _passwordTextBox;
-        private TransparentPictureBox _togglePasswordIcon;
-        private bool _isPasswordVisible = false;
+        private PasswordToggleButton _passwordToggleButton;
         private Button _loginButton;
         private LinkLabel _forgotPasswordLink;
         private LinkLabel _registerLink;
@@ -56,6 +58,9 @@ namespace QLTN.Forms
             }
         }
 
+        protected override Color BackgroundGradientTopColor => ContentGradientTop;
+        protected override Color BackgroundGradientBottomColor => ContentGradientBottom;
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             // Khi design mode, không vẽ nền đen từ ThemedForm
@@ -66,6 +71,7 @@ namespace QLTN.Forms
             }
             
             base.OnPaintBackground(e);
+            DrawAccentGlows(e.Graphics);
         }
 
         private void SetupForm()
@@ -102,10 +108,10 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
-            _mainPanel = CreateSurfacePanel(new Size(400, 480));
+            _mainPanel = CreateFrostedPanel(new Size(420, 500), 20);
             _mainPanel.Anchor = AnchorStyles.None;
-            _mainPanel.MinimumSize = new Size(400, 0);
-            _mainPanel.MaximumSize = new Size(400, int.MaxValue);
+            _mainPanel.MinimumSize = new Size(420, 0);
+            _mainPanel.MaximumSize = new Size(420, int.MaxValue);
             Controls.Add(_mainPanel);
             AttachCentering(_mainPanel);
 
@@ -113,7 +119,7 @@ namespace QLTN.Forms
             {
                 Text = "Đăng Nhập",
                 Font = new Font("Segoe UI", 26, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(240, 244, 255),
                 Size = new Size(_mainPanel.Width, 50),
                 TextAlign = ContentAlignment.MiddleCenter
             };
@@ -130,30 +136,22 @@ namespace QLTN.Forms
                 MaxLength = 10
             };
             StyleInputTextBox(_phoneTextBox);
+            ApplyLightInputPalette(_phoneTextBox);
             _phoneTextBox.TextChanged += PhoneTextBox_TextChanged;
             _mainPanel.Controls.Add(_phoneTextBox);
 
             _passwordLabel = CreateCenteredLabel("Mật khẩu", _mainPanel.Width, 0);
             _mainPanel.Controls.Add(_passwordLabel);
 
-            // Create password panel to hold textbox and toggle icon
-            _passwordPanel = new Panel
-            {
-                Size = new Size(ContentWidth, 36),
-                BackColor = Color.Transparent
-            };
-            _mainPanel.Controls.Add(_passwordPanel);
-
             _passwordTextBox = new StyledTextBox
             {
                 Name = "txtPassword",
-                Size = new Size(ContentWidth, 36),
                 Font = new Font("Segoe UI", 12),
                 UseSystemPasswordChar = true,
-                MaxLength = 50, // Giới hạn password 50 ký tự
-                Location = new Point(0, 0)
+                MaxLength = 50
             };
             StyleInputTextBox(_passwordTextBox);
+            ApplyLightInputPalette(_passwordTextBox);
             _passwordTextBox.TextChanged += (s, e) =>
             {
                 SetValidationState(_passwordTextBox, ValidationState.Neutral);
@@ -161,29 +159,14 @@ namespace QLTN.Forms
             };
             _passwordTextBox.KeyDown += PasswordTextBox_KeyDown;
             _passwordTextBox.KeyUp += PasswordTextBox_KeyUp;
-            _passwordPanel.Controls.Add(_passwordTextBox);
-
-            // Toggle password icon - THÊM SAU textbox để nằm trên
-            _togglePasswordIcon = new TransparentPictureBox
-            {
-                Size = new Size(24, 24),
-                Location = new Point(ContentWidth - 30, 2), // Đẩy lên Y=2
-                Cursor = Cursors.Hand,
-                SizeMode = PictureBoxSizeMode.CenterImage,
-                TabStop = false
-            };
-            UpdatePasswordIcon();
-            _togglePasswordIcon.Click += TogglePasswordIcon_Click;
-            _passwordPanel.Controls.Add(_togglePasswordIcon);
-            _togglePasswordIcon.BringToFront(); // Đưa lên trên cùng
-            
-            // Set right margin để text không bị che bởi icon
-            SendMessage(_passwordTextBox.Handle, EM_SETMARGINS, (IntPtr)EC_RIGHTMARGIN, (IntPtr)(40 << 16));
+            _passwordInputPanel = CreatePasswordInputContainer(_passwordTextBox, ContentWidth, out _passwordToggleButton);
+            _passwordToggleButton.PasswordVisibilityChanged += PasswordToggleButton_PasswordVisibilityChanged;
+            _mainPanel.Controls.Add(_passwordInputPanel);
 
             // Caps Lock warning
             _capsLockWarning = new Label
             {
-                Text = "⚠ Caps Lock đang bật",
+                Text = "Cảnh báo: Caps Lock đang bật",
                 Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 ForeColor = Color.FromArgb(255, 167, 38),
                 BackColor = Color.Transparent,
@@ -237,8 +220,8 @@ namespace QLTN.Forms
             return new Label
             {
                 Text = text,
-                Font = new Font("Segoe UI", 10),
-                ForeColor = SecondaryTextColor,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = Color.White,
                 Size = new Size(width, 20),
                 Location = new Point(left, y),
                 TextAlign = ContentAlignment.MiddleLeft
@@ -258,6 +241,10 @@ namespace QLTN.Forms
                 TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(link);
+            link.ForeColor = Color.White;
+            link.LinkColor = Color.FromArgb(200, 224, 255);
+            link.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+            link.ActiveLinkColor = Color.FromArgb(230, 244, 255);
             return link;
         }
 
@@ -403,23 +390,24 @@ namespace QLTN.Forms
                 return;
             }
 
-            const int panelTopPadding = 30;
-            const int titleSpacing = 40;
-            const int labelToInputSpacing = 8;
-            const int sectionSpacing = 20;
-            const int buttonSpacing = 20;
-            const int linkSpacing = 12;
+            int panelTopPadding = _mainPanel.Padding.Top;
+            const int titleSpacing = 36;
+            const int labelToInputSpacing = 6;
+            const int sectionSpacing = 12;
+            const int buttonSpacing = 16;
+            const int linkSpacing = 10;
             const int errorSpacingVisible = 16;
             const int errorSpacingHidden = 10;
-            const int bottomPadding = 25;
+            int bottomPadding = _mainPanel.Padding.Bottom;
 
             int currentY = panelTopPadding;
-            int centerX = CenterContentX(_mainPanel.Width, ContentWidth);
+            int availableWidth = Math.Max(_mainPanel.Width - _mainPanel.Padding.Horizontal, ContentWidth);
+            int centerX = _mainPanel.Padding.Left + CenterContentX(availableWidth, ContentWidth);
 
             if (_titleLabel != null)
             {
-                _titleLabel.Left = 0;
-                _titleLabel.Width = _mainPanel.Width;
+                _titleLabel.Left = _mainPanel.Padding.Left;
+                _titleLabel.Width = _mainPanel.Width - _mainPanel.Padding.Horizontal;
                 _titleLabel.Top = currentY;
                 currentY += _titleLabel.Height + titleSpacing;
             }
@@ -447,11 +435,12 @@ namespace QLTN.Forms
                 currentY = _passwordLabel.Bottom + labelToInputSpacing;
             }
 
-            if (_passwordPanel != null)
+            if (_passwordInputPanel != null)
             {
-                _passwordPanel.Left = centerX;
-                _passwordPanel.Top = currentY;
-                currentY = _passwordPanel.Bottom + 4;
+                _passwordInputPanel.Left = centerX;
+                _passwordInputPanel.Top = currentY;
+                _passwordInputPanel.Width = ContentWidth;
+                currentY = _passwordInputPanel.Bottom + 4;
             }
 
             if (_capsLockWarning != null && _capsLockWarning.Visible)
@@ -472,21 +461,21 @@ namespace QLTN.Forms
 
             if (_forgotPasswordLink != null)
             {
-                _forgotPasswordLink.Left = CenterContentX(_mainPanel.Width, _forgotPasswordLink.Width);
+                _forgotPasswordLink.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, _forgotPasswordLink.Width);
                 _forgotPasswordLink.Top = currentY;
                 currentY = _forgotPasswordLink.Bottom + linkSpacing;
             }
 
             if (_registerLink != null)
             {
-                _registerLink.Left = CenterContentX(_mainPanel.Width, _registerLink.Width);
+                _registerLink.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, _registerLink.Width);
                 _registerLink.Top = currentY;
                 currentY = _registerLink.Bottom + linkSpacing;
             }
 
             if (_errorLabel != null)
             {
-                _errorLabel.Left = centerX;
+                _errorLabel.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, ContentWidth);
                 _errorLabel.Width = ContentWidth;
                 _errorLabel.Top = currentY;
                 if (_errorLabel.Visible && _errorLabel.Height > 0)
@@ -501,7 +490,7 @@ namespace QLTN.Forms
 
             currentY += bottomPadding;
 
-            _mainPanel.Height = currentY;
+            _mainPanel.Height = Math.Max(currentY, _mainPanel.MinimumSize.Height);
             CenterControl(_mainPanel);
         }
 
@@ -544,53 +533,20 @@ namespace QLTN.Forms
             AuthNavigationManager.Navigate(form, this);
         }
 
-        private void TogglePasswordIcon_Click(object sender, EventArgs e)
+        private void PasswordToggleButton_PasswordVisibilityChanged(object sender, bool visible)
         {
-            _isPasswordVisible = !_isPasswordVisible;
-            _passwordTextBox.UseSystemPasswordChar = !_isPasswordVisible;
-            UpdatePasswordIcon();
-        }
-
-        private void UpdatePasswordIcon()
-        {
-            if (_togglePasswordIcon == null) return;
-
-            _togglePasswordIcon.Image?.Dispose();
-            
-            // Draw eye icon - đơn giản, nét 2px
-            Bitmap icon = new Bitmap(24, 24);
-            using (Graphics g = Graphics.FromImage(icon))
+            if (_passwordTextBox == null)
             {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent); // Trong suốt - không có nền
-                
-                Color iconColor = Color.FromArgb(180, 180, 180); // Xám sáng
-                
-                if (_isPasswordVisible)
-                {
-                    // Eye open - hiển thị password
-                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
-                    {
-                        // Vẽ hình mắt
-                        g.DrawEllipse(pen, 3, 8, 18, 10);
-                        // Vẽ đồng tử
-                        g.FillEllipse(new SolidBrush(iconColor), 9, 10, 6, 6);
-                    }
-                }
-                else
-                {
-                    // Eye closed - ẩn password
-                    using (Pen pen = new Pen(iconColor, 2f)) // Nét 2px
-                    {
-                        // Vẽ hình mắt
-                        g.DrawEllipse(pen, 3, 8, 18, 10);
-                        // Vẽ đường gạch chéo
-                        g.DrawLine(pen, 4, 18, 20, 6);
-                    }
-                }
+                return;
             }
-            
-            _togglePasswordIcon.Image = icon;
+
+            bool wasFocused = _passwordTextBox.Focused;
+            _passwordTextBox.UseSystemPasswordChar = !visible;
+
+            if (wasFocused)
+            {
+                _passwordTextBox.SelectionStart = _passwordTextBox.TextLength;
+            }
         }
 
         private void PasswordTextBox_KeyDown(object sender, KeyEventArgs e)
@@ -628,7 +584,10 @@ namespace QLTN.Forms
             if (_passwordTextBox != null)
             {
                 _passwordTextBox.Text = string.Empty;
+                _passwordTextBox.UseSystemPasswordChar = true;
             }
+
+            _passwordToggleButton?.SetPasswordVisible(false);
 
             ResetValidationStates(_phoneTextBox, _passwordTextBox);
 
@@ -651,6 +610,130 @@ namespace QLTN.Forms
         private void LoginContentForm_Load(object sender, System.EventArgs e)
         {
             // Không cần gọi SetupForm ở đây vì đã gọi trong constructor
+        }
+
+        private Panel CreateFrostedPanel(Size size, int cornerRadius)
+        {
+            Panel panel = new Panel
+            {
+                Size = size,
+                BackColor = Color.Transparent,
+                Padding = new Padding(36, 32, 36, 32)
+            };
+
+            panel.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
+                if (rect.Width <= 0 || rect.Height <= 0)
+                {
+                    return;
+                }
+
+                using (GraphicsPath path = BuildRoundedRectangle(rect, cornerRadius))
+                {
+                    using (LinearGradientBrush brush = new LinearGradientBrush(
+                               rect,
+                               PanelFillTop,
+                               PanelFillBottom,
+                               LinearGradientMode.Vertical))
+                    {
+                        e.Graphics.FillPath(brush, path);
+                    }
+
+                    using (Pen border = new Pen(PanelBorderColor, 1.4f))
+                    {
+                        e.Graphics.DrawPath(border, path);
+                    }
+
+                    // Inner highlight for glass effect
+                    Rectangle inner = new Rectangle(rect.X + 6, rect.Y + 6, rect.Width - 12, rect.Height - 12);
+                    using (GraphicsPath innerPath = BuildRoundedRectangle(inner, Math.Max(8, cornerRadius - 6)))
+                    using (LinearGradientBrush innerBrush = new LinearGradientBrush(
+                               inner,
+                               Color.FromArgb(80, Color.White),
+                               Color.FromArgb(15, Color.White),
+                               LinearGradientMode.Vertical))
+                    {
+                        e.Graphics.FillPath(innerBrush, innerPath);
+                    }
+                }
+            };
+
+            panel.Resize += (_, __) => panel.Invalidate();
+            return panel;
+        }
+
+        private static GraphicsPath BuildRoundedRectangle(Rectangle rect, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            int diameter = radius * 2;
+            Size size = new Size(diameter, diameter);
+            Rectangle arc = new Rectangle(rect.Location, size);
+
+            path.AddArc(arc, 180, 90);
+            arc.X = rect.Right - diameter;
+            path.AddArc(arc, 270, 90);
+            arc.Y = rect.Bottom - diameter;
+            path.AddArc(arc, 0, 90);
+            arc.X = rect.Left;
+            path.AddArc(arc, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        private void DrawAccentGlows(Graphics graphics)
+        {
+            if (graphics == null)
+            {
+                return;
+            }
+
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            SmoothingMode original = graphics.SmoothingMode;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            RectangleF topGlow = new RectangleF(
+                -0.25f * width,
+                -0.35f * height,
+                width * 0.8f,
+                height * 1.0f);
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddEllipse(topGlow);
+                using (PathGradientBrush brush = new PathGradientBrush(path))
+                {
+                    brush.CenterColor = AccentGlowPrimary;
+                    brush.SurroundColors = new[] { Color.FromArgb(0, AccentGlowPrimary) };
+                    graphics.FillPath(brush, path);
+                }
+            }
+
+            RectangleF bottomGlow = new RectangleF(
+                width * 0.35f,
+                height * 0.35f,
+                width * 0.9f,
+                height * 0.95f);
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddEllipse(bottomGlow);
+                using (PathGradientBrush brush = new PathGradientBrush(path))
+                {
+                    brush.CenterColor = AccentGlowSecondary;
+                    brush.SurroundColors = new[] { Color.FromArgb(0, AccentGlowSecondary) };
+                    graphics.FillPath(brush, path);
+                }
+            }
+
+            graphics.SmoothingMode = original;
         }
     }
 }

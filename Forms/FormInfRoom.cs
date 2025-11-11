@@ -6,7 +6,7 @@ using System.Windows.Forms;
 using Guna.UI2.WinForms;
 using QLTN.Models;
 using QLTN.Services;
-
+using QLTN.Utilities;
 
 namespace QLTN.Forms
 {
@@ -21,20 +21,100 @@ namespace QLTN.Forms
         {
             this.room = room ?? throw new ArgumentNullException(nameof(room));
             InitializeComponent();
+            ConfigureResponsiveLayout();
             InitializeAmenities();
             ConfigureForm();
             HookEvents();
             LoadRoomData();
         }
 
+        private void ConfigureResponsiveLayout()
+        {
+            panelMain.AutoScroll = true;
+            panelMain.AutoScrollMargin = new Size(0, 20);
+
+            TableLayoutPanel contentLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0),
+                Padding = new Padding(0, 16, 0, 16)
+            };
+            contentLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            contentLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+
+            panelMain.SuspendLayout();
+            panelMain.Controls.Remove(panelLeft);
+            panelMain.Controls.Remove(panelRight);
+
+            panelLeft.Dock = DockStyle.Fill;
+            panelRight.Dock = DockStyle.Fill;
+
+            contentLayout.Controls.Add(panelLeft, 0, 0);
+            contentLayout.Controls.Add(panelRight, 1, 0);
+
+            panelMain.Controls.Add(contentLayout);
+
+            lblTitle.Dock = DockStyle.Top;
+            lblTitle.Margin = new Padding(0, 0, 0, 16);
+            lblTitle.TextAlign = ContentAlignment.MiddleLeft;
+
+            panelButtons.Dock = DockStyle.Bottom;
+            panelButtons.Padding = new Padding(0, 8, 0, 8);
+            panelButtons.BringToFront();
+            ConfigureButtonPanelLayout();
+
+            panelMain.ResumeLayout();
+        }
+
+        private void ConfigureButtonPanelLayout()
+        {
+            TableLayoutPanel buttonLayout = new TableLayoutPanel
+            {
+                ColumnCount = 3,
+                Dock = DockStyle.Fill,
+                BackColor = Color.Transparent
+            };
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
+            buttonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
+            buttonLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            SetupActionButton(btnBack);
+            SetupActionButton(btnEdit);
+            SetupActionButton(btnSave);
+
+            buttonLayout.Controls.Add(btnBack, 0, 0);
+            buttonLayout.Controls.Add(btnEdit, 1, 0);
+            buttonLayout.Controls.Add(btnSave, 2, 0);
+
+            panelButtons.Controls.Clear();
+            panelButtons.Controls.Add(buttonLayout);
+        }
+
+        private static void SetupActionButton(Guna2Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            button.Dock = DockStyle.None;
+            button.Anchor = AnchorStyles.None;
+            button.Margin = new Padding(12, 0, 12, 0);
+            button.MinimumSize = new Size(0, 49);
+        }
+
         private void InitializeAmenities()
         {
-            amenityMap.Add(chkRefrigerator, "Tu lanh");
-            amenityMap.Add(chkAirConditioner, "May lanh");
-            amenityMap.Add(chkWashingMachine, "May giat");
-            amenityMap.Add(chkTable, "Ban");
-            amenityMap.Add(chkWardrobe, "Tu ao");
-            amenityMap.Add(chkChair, "Ghe");
+            amenityMap.Add(chkRefrigerator, "Tủ lạnh");
+            amenityMap.Add(chkAirConditioner, "Máy lạnh");
+            amenityMap.Add(chkWashingMachine, "Máy giặt");
+            amenityMap.Add(chkTable, "Bàn");
+            amenityMap.Add(chkWardrobe, "Tủ áo");
+            amenityMap.Add(chkChair, "Ghế");
         }
 
         private void ConfigureForm()
@@ -46,7 +126,7 @@ namespace QLTN.Forms
             BackColor = Color.White;
 
             cmbStatus.Items.Clear();
-            cmbStatus.Items.AddRange(new object[] { "Trong", "Dang thue", "Du kien", "Dang sua", "Bao tri" });
+            cmbStatus.Items.AddRange(new object[] { "Trống", "Đang thuê", "Dự kiến", "Đang sửa", "Bảo trì" });
         }
 
         private void HookEvents()
@@ -63,7 +143,7 @@ namespace QLTN.Forms
             txtArea.Text = room.Area?.ToString("0.##") ?? string.Empty;
             txtRentPrice.Text = room.RentPrice.ToString("0");
             txtNotes.Text = room.Notes;
-            lblTitle.Text = $"Room {room.Code}";
+            lblTitle.Text = $"Phòng {room.Code}";
 
             cmbStatus.SelectedItem = MapStatusToDisplay(room.Status);
             ApplyAmenities(room.Amenities);
@@ -89,7 +169,7 @@ namespace QLTN.Forms
 
                 foreach (KeyValuePair<Guna2CheckBox, string> pair in amenityMap)
                 {
-                    if (tokens.Any(token => string.Equals(token, pair.Value, StringComparison.OrdinalIgnoreCase)))
+                    if (tokens.Any(token => AmenityEquals(token, pair.Value)))
                     {
                         pair.Key.Checked = true;
                     }
@@ -142,7 +222,7 @@ namespace QLTN.Forms
             try
             {
                 roomService.UpdateRoom(room);
-                MessageBox.Show("Room updated successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Đã cập nhật thông tin phòng thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 isEditMode = false;
                 SetControlsReadOnly(true);
                 DialogResult = DialogResult.OK;
@@ -150,7 +230,7 @@ namespace QLTN.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Unable to update room.\nDetails: {ex.Message}", "Error",
+                MessageBox.Show($"Không thể cập nhật phòng.\nChi tiết: {ex.Message}", "Lỗi",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -165,7 +245,7 @@ namespace QLTN.Forms
             {
                 if (!double.TryParse(txtArea.Text, out double parsedArea) || parsedArea < 0)
                 {
-                    MessageBox.Show("Area must be a non-negative number.", "Invalid data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Diện tích phải là số không âm.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtArea.Focus();
                     return false;
                 }
@@ -175,7 +255,7 @@ namespace QLTN.Forms
 
             if (!decimal.TryParse(txtRentPrice.Text, out rentPrice) || rentPrice < 0)
             {
-                MessageBox.Show("Rent must be a non-negative number.", "Invalid data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Tiền thuê phải là số không âm.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtRentPrice.Focus();
                 return false;
             }
@@ -188,7 +268,7 @@ namespace QLTN.Forms
         {
             if (checkNone.Checked)
             {
-                return "Khong co noi that";
+                return "Không có nội thất";
             }
 
             List<string> amenities = new List<string>();
@@ -201,6 +281,13 @@ namespace QLTN.Forms
             }
 
             return string.Join(", ", amenities);
+        }
+
+        private static bool AmenityEquals(string source, string target)
+        {
+            string normalizedSource = InputSanitizer.RemoveDiacritics(source ?? string.Empty).Trim().ToLowerInvariant();
+            string normalizedTarget = InputSanitizer.RemoveDiacritics(target ?? string.Empty).Trim().ToLowerInvariant();
+            return normalizedSource == normalizedTarget;
         }
 
         private void SetControlsReadOnly(bool readOnly)
@@ -218,7 +305,7 @@ namespace QLTN.Forms
             }
 
             btnSave.Visible = !readOnly;
-            btnEdit.Text = readOnly ? "Edit" : "Cancel";
+            btnEdit.Text = readOnly ? "Chỉnh sửa" : "Huỷ";
             btnEdit.FillColor = readOnly ? Color.FromArgb(155, 89, 182) : Color.FromArgb(231, 76, 60);
         }
 
@@ -227,15 +314,15 @@ namespace QLTN.Forms
             switch (status)
             {
                 case RoomStatus.Occupied:
-                    return "Dang thue";
+                    return "Đang thuê";
                 case RoomStatus.Reserved:
-                    return "Du kien";
+                    return "Dự kiến";
                 case RoomStatus.UnderRepair:
-                    return "Dang sua";
+                    return "Đang sửa";
                 case RoomStatus.Maintenance:
-                    return "Bao tri";
+                    return "Bảo trì";
                 default:
-                    return "Trong";
+                    return "Trống";
             }
         }
 
@@ -246,7 +333,7 @@ namespace QLTN.Forms
                 return RoomStatus.Vacant;
             }
 
-            string normalized = display.Trim().ToLowerInvariant();
+            string normalized = InputSanitizer.RemoveDiacritics(display).Trim().ToLowerInvariant();
             if (normalized.Contains("thue"))
             {
                 return RoomStatus.Occupied;

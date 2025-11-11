@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Configuration;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QLTN.Controls;
@@ -12,9 +13,18 @@ namespace QLTN.Forms
     {
         private const int ContentWidth = 320;
         private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
+        private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
+        private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
+        private static readonly Color AccentGlowSecondary = Color.FromArgb(95, 56, 189, 248);
+        private static readonly Color PanelFillTop = Color.FromArgb(210, 30, 41, 92);
+        private static readonly Color PanelFillBottom = Color.FromArgb(190, 18, 24, 61);
+        private static readonly Color PanelBorderColor = Color.FromArgb(140, 180, 198, 255);
+
         private readonly string userEmail;
         private readonly EmailVerificationService verificationService = new EmailVerificationService();
-        private Panel _mainPanel;
+        private Panel mainPanel;
+        private FlowLayoutPanel contentFlow;
         private Label _titleLabel;
         private Label _instructionLabel;
         private Label _noteLabel;
@@ -49,16 +59,23 @@ namespace QLTN.Forms
             }
         }
 
+        protected override Color BackgroundGradientTopColor => GradientTopColor;
+        protected override Color BackgroundGradientBottomColor => GradientBottomColor;
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            // Khi design mode, không vẽ nền đen từ ThemedForm
+            // Khi design mode, không vẽ nền
             if (DesignMode)
             {
                 e.Graphics.Clear(BackColor);
                 return;
             }
-            
+
             base.OnPaintBackground(e);
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+            DrawAccentGlow(e.Graphics, new RectangleF(-0.28f * width, -0.38f * height, width * 0.88f, height * 1.05f), AccentGlowPrimary);
+            DrawAccentGlow(e.Graphics, new RectangleF(width * 0.33f, height * 0.30f, width * 0.92f, height * 1.0f), AccentGlowSecondary);
         }
 
         private bool _isSetup = false;
@@ -102,159 +119,208 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
-            _mainPanel = CreateSurfacePanel(new Size(400, 380));
-            _mainPanel.Anchor = AnchorStyles.None;
-            _mainPanel.MinimumSize = new Size(400, 0);
-            _mainPanel.MaximumSize = new Size(400, int.MaxValue);
-            Controls.Add(_mainPanel);
-            AttachCentering(_mainPanel);
+            mainPanel = CreateAuthFrostedPanel(new Size(420, 520), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
+            mainPanel.Anchor = AnchorStyles.None;
+            mainPanel.MinimumSize = new Size(420, 0);
+            mainPanel.MaximumSize = new Size(420, int.MaxValue);
+            Controls.Add(mainPanel);
+            AttachCentering(mainPanel);
 
-            _titleLabel = new Label
+            contentFlow = new FlowLayoutPanel
             {
-                Text = "Xác minh",
-                Font = new Font("Segoe UI", 24, FontStyle.Bold),
-                ForeColor = Color.White,
-                Size = new Size(_mainPanel.Width, 40),
-                TextAlign = ContentAlignment.MiddleCenter
+                FlowDirection = FlowDirection.TopDown,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Dock = DockStyle.Top,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
             };
-            _mainPanel.Controls.Add(_titleLabel);
+            mainPanel.Controls.Add(contentFlow);
 
-            _instructionLabel = new Label
+            void UpdateContentPadding()
             {
-                Text = "Chúng tôi đã gửi mã xác thực đến email của bạn.\nVui lòng kiểm tra và nhập mã bên dưới.",
-                Font = new Font("Segoe UI", 11),
-                ForeColor = SecondaryTextColor,
-                Size = new Size(ContentWidth, 0),
-                MaximumSize = new Size(ContentWidth, 0),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            _mainPanel.Controls.Add(_instructionLabel);
+                if (contentFlow == null || mainPanel == null)
+                {
+                    return;
+                }
 
-            _noteLabel = new Label
+                int horizontalPadding = Math.Max((mainPanel.ClientSize.Width - ContentWidth) / 2, 0);
+                contentFlow.Padding = new Padding(horizontalPadding, 24, horizontalPadding, 18);
+            }
+
+            mainPanel.SizeChanged += (_, __) => UpdateContentPadding();
+            UpdateContentPadding();
+
+            SuspendLayout();
+            mainPanel.SuspendLayout();
+            contentFlow.SuspendLayout();
+
+            try
             {
-                Text = "Lưu ý: Mã chỉ có hiệu lực trong vòng 5 phút.",
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                ForeColor = Color.FromArgb(255, 107, 107),
-                Size = new Size(ContentWidth, 0),
-                MaximumSize = new Size(ContentWidth, 0),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            _mainPanel.Controls.Add(_noteLabel);
+                _titleLabel = new Label
+                {
+                    Text = "Xác minh",
+                    Font = new Font("Segoe UI", 24, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(240, 244, 255),
+                    Size = new Size(ContentWidth, 42),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 10)
+                };
+                contentFlow.Controls.Add(_titleLabel);
 
-            // Countdown timer display
-            _countdownLabel = new Label
+                _instructionLabel = new Label
+                {
+                    Text = $"Chúng tôi đã gửi mã xác minh\nđến email của bạn.\n({userEmail})",
+                    Font = new Font("Segoe UI", 11),
+                    ForeColor = Color.White,
+                    AutoSize = true,
+                    MaximumSize = new Size(ContentWidth, 0),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 8)
+                };
+                contentFlow.Controls.Add(_instructionLabel);
+
+                _noteLabel = new Label
+                {
+                    Text = "Lưu ý: Mã chỉ có hiệu lực trong vòng 5 phút.",
+                    Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(255, 107, 107),
+                    Size = new Size(ContentWidth, 20),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 12)
+                };
+                contentFlow.Controls.Add(_noteLabel);
+
+                _countdownLabel = new Label
+                {
+                    Text = "5:00",
+                    Font = new Font("Segoe UI", 32, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(37, 99, 235),
+                    Size = new Size(ContentWidth, 50),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 16)
+                };
+                contentFlow.Controls.Add(_countdownLabel);
+
+                _expirationTime = DateTime.Now.AddMinutes(5);
+                _countdownTimer = new Timer { Interval = 1000 };
+                _countdownTimer.Tick += CountdownTimer_Tick;
+                _countdownTimer.Start();
+
+                _codeLabel = new Label
+                {
+                    Text = "Mã xác minh",
+                    Font = new Font("Segoe UI", 10),
+                    ForeColor = Color.White,
+                    Size = new Size(ContentWidth, 20),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Margin = new Padding(0, 0, 0, 6)
+                };
+                contentFlow.Controls.Add(_codeLabel);
+
+                _codeTextBox = new StyledTextBox
+                {
+                    Name = "txtCode",
+                    Size = new Size(ContentWidth, 36),
+                    Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                    MaxLength = 6,
+                    TextAlign = HorizontalAlignment.Center,
+                    Margin = new Padding(0, 0, 0, 20)
+                };
+                StyleInputTextBox(_codeTextBox);
+                ApplyLightInputPalette(_codeTextBox);
+                _codeTextBox.TextChanged += CodeTextBox_TextChanged;
+                contentFlow.Controls.Add(_codeTextBox);
+
+                _verifyButton = new Button
+                {
+                    Name = "btnVerify",
+                    Text = "Xác minh",
+                    Size = new Size(ContentWidth, 42),
+                    Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                    Padding = new Padding(0, 2, 0, 2),
+                    Margin = new Padding(0, 0, 0, 12)
+                };
+                StylePrimaryButton(_verifyButton);
+                _verifyButton.Click += BtnVerify_Click;
+                contentFlow.Controls.Add(_verifyButton);
+                AcceptButton = _verifyButton;
+
+                _rateLimitLabel = new Label
+                {
+                    Text = string.Empty,
+                    Font = new Font("Segoe UI", 9),
+                    ForeColor = Color.FromArgb(220, 232, 255),
+                    AutoSize = false,
+                    Size = new Size(ContentWidth, 20),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Visible = false,
+                    Margin = new Padding(0, 0, 0, 6)
+                };
+                contentFlow.Controls.Add(_rateLimitLabel);
+
+                _resendLink = new LinkLabel
+                {
+                    Text = "Gửi lại mã xác minh",
+                    Font = new Font("Segoe UI", 10),
+                    AutoSize = false,
+                    Size = new Size(ContentWidth, 20),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 8)
+                };
+                StyleMutedLink(_resendLink);
+                _resendLink.ForeColor = Color.White;
+                _resendLink.LinkColor = Color.FromArgb(200, 224, 255);
+                _resendLink.ActiveLinkColor = Color.FromArgb(230, 244, 255);
+                _resendLink.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+                _resendLink.Click += ResendLink_Click;
+                contentFlow.Controls.Add(_resendLink);
+
+                _backLink = new LinkLabel
+                {
+                    Text = "Quay về đăng nhập",
+                    Font = new Font("Segoe UI", 10),
+                    AutoSize = false,
+                    Size = new Size(ContentWidth, 20),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(0, 0, 0, 8)
+                };
+                StyleMutedLink(_backLink);
+                _backLink.ForeColor = Color.White;
+                _backLink.LinkColor = Color.FromArgb(200, 224, 255);
+                _backLink.ActiveLinkColor = Color.FromArgb(230, 244, 255);
+                _backLink.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+                _backLink.Click += (s, e) => ShowNextForm<LoginContentForm>();
+                contentFlow.Controls.Add(_backLink);
+
+                _errorLabel = new Label
+                {
+                    Name = "lblError",
+                    AutoSize = true,
+                    MaximumSize = new Size(ContentWidth, 0),
+                    Font = new Font("Segoe UI", 10),
+                    ForeColor = Color.FromArgb(255, 107, 107),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Visible = false,
+                    Margin = new Padding(0)
+                };
+                contentFlow.Controls.Add(_errorLabel);
+
+                ActiveControl = _codeTextBox;
+            }
+            finally
             {
-                Text = "5:00",
-                Font = new Font("Segoe UI", 32, FontStyle.Bold),
-                ForeColor = Color.FromArgb(37, 99, 235),
-                Size = new Size(ContentWidth, 50),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Visible = true
-            };
-            _mainPanel.Controls.Add(_countdownLabel);
+                contentFlow.ResumeLayout(true);
+                mainPanel.ResumeLayout(true);
+                ResumeLayout(true);
+            }
 
-            // Start countdown timer
-            _expirationTime = DateTime.Now.AddMinutes(5);
-            _countdownTimer = new Timer();
-            _countdownTimer.Interval = 1000; // 1 giây
-            _countdownTimer.Tick += CountdownTimer_Tick;
-            _countdownTimer.Start();
-
-            _codeLabel = CreateCenteredLabel("Mã xác minh", _mainPanel.Width, 0);
-            _mainPanel.Controls.Add(_codeLabel);
-
-            _codeTextBox = new StyledTextBox
-            {
-                Name = "txtCode",
-                Size = new Size(ContentWidth, 36),
-                Font = new Font("Segoe UI", 12),
-                MaxLength = 6,
-                TextAlign = HorizontalAlignment.Center
-            };
-            StyleInputTextBox(_codeTextBox);
-            _codeTextBox.TextChanged += CodeTextBox_TextChanged;
-            _mainPanel.Controls.Add(_codeTextBox);
-
-            _verifyButton = new Button
-            {
-                Name = "btnVerify",
-                Text = "Xác minh",
-                Size = new Size(ContentWidth, 42),
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                Padding = new Padding(0, 2, 0, 2)
-            };
-            StylePrimaryButton(_verifyButton);
-            _verifyButton.Click += BtnVerify_Click;
-            _mainPanel.Controls.Add(_verifyButton);
-            AcceptButton = _verifyButton;
-
-            _resendLink = CreateLinkLabel("Gửi lại mã xác minh", 0, _mainPanel.Width);
-            _resendLink.Name = "lnkResend";
-            _resendLink.Click += ResendLink_Click;
-            _mainPanel.Controls.Add(_resendLink);
-
-            _rateLimitLabel = new Label
-            {
-                Text = "",
-                Font = new Font("Segoe UI", 9),
-                ForeColor = Color.FromArgb(255, 167, 38),
-                Size = new Size(ContentWidth, 0),
-                MaximumSize = new Size(ContentWidth, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Visible = false
-            };
-            _mainPanel.Controls.Add(_rateLimitLabel);
-
-            _backLink = CreateLinkLabel("Quay lại đăng nhập", 0, _mainPanel.Width);
-            _backLink.Click += (s, e) => ShowNextForm<LoginContentForm>();
-            _mainPanel.Controls.Add(_backLink);
-
-            _errorLabel = new Label
-            {
-                Name = "lblError",
-                Size = new Size(ContentWidth, 0),
-                Font = new Font("Segoe UI", 10),
-                ForeColor = Color.FromArgb(255, 107, 107),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Visible = false
-            };
-            _mainPanel.Controls.Add(_errorLabel);
-
-            ReflowLayout();
-
-            ActiveControl = _codeTextBox;
+            _resendAttempts = 0;
+            _rateLimitResetTime = DateTime.Now.AddMinutes(30);
+            UpdateRateLimitDisplay();
         }
 
-        private Label CreateCenteredLabel(string text, int parentWidth, int y)
-        {
-            int width = Math.Min(ContentWidth, parentWidth);
-            int left = CenterContentX(parentWidth, width);
-            return new Label
-            {
-                Text = text,
-                Font = new Font("Segoe UI", 10),
-                ForeColor = SecondaryTextColor,
-                Size = new Size(width, 20),
-                Location = new Point(left, y),
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-        }
-
-        private LinkLabel CreateLinkLabel(string text, int y, int parentWidth)
-        {
-            int width = Math.Min(ContentWidth, parentWidth);
-            LinkLabel link = new LinkLabel
-            {
-                Text = text,
-                Font = new Font("Segoe UI", 10),
-                AutoSize = false,
-                Size = new Size(width, 20),
-                Location = new Point(CenterContentX(parentWidth, width), y),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            StyleMutedLink(link);
-            return link;
-        }
 
         private void CodeTextBox_TextChanged(object sender, EventArgs e)
         {
@@ -367,10 +433,9 @@ namespace QLTN.Forms
                 
                 if (_rateLimitLabel != null)
                 {
-                    _rateLimitLabel.Text = $"⏱ Giới hạn gửi lại: còn {minutesLeft} phút";
+                    _rateLimitLabel.Text = $"Cảnh báo: hãy thử lại sau {minutesLeft} phút.";
                     _rateLimitLabel.Visible = true;
-                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
-                    ReflowLayout();
+                    _rateLimitLabel.ForeColor = Color.FromArgb(255, 107, 107);  // Đỏ
                 }
                 return;
             }
@@ -410,22 +475,19 @@ namespace QLTN.Forms
                 _remainingSeconds = 300;
                 UpdateCountdownDisplay();
 
-                string message = $"Mã xác minh mới đã được gửi!\n\nSố lần gửi lại còn: {attemptsLeft}/3";
+                // Cập nhật số lần gửi
+                int timesSent = _resendAttempts + 1;  // +1 vì lần đầu cũng tính
+                _rateLimitLabel.Text = $"Lần gửi: {timesSent}/3";
+                _rateLimitLabel.Visible = true;
+                
+                string message = $"Mã xác minh mới đã được gửi!\n\nSố lần gửi: {timesSent}/3";
                 MessageBox.Show(message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                if (attemptsLeft > 0)
+                if (attemptsLeft <= 0)
                 {
-                    _rateLimitLabel.Text = $"📊 Số lần gửi lại còn: {attemptsLeft}/3";
-                    _rateLimitLabel.Visible = true;
-                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
+                    _rateLimitLabel.Text = "Cảnh báo: không thể gửi tiếp. Hãy thử lại sau 30 phút.";
+                    _rateLimitLabel.ForeColor = Color.FromArgb(255, 107, 107);  // Đổi màu đỏ
                 }
-                else
-                {
-                    _rateLimitLabel.Text = "⚠ Bạn đã hết lượt gửi lại. Vui lòng thử lại sau 30 phút.";
-                    _rateLimitLabel.Visible = true;
-                    _rateLimitLabel.Height = MeasureLabelHeight(_rateLimitLabel, _rateLimitLabel.Text);
-                }
-                ReflowLayout();
             }
             catch (ConfigurationErrorsException ex)
             {
@@ -490,14 +552,25 @@ namespace QLTN.Forms
             }
         }
 
+        private void UpdateRateLimitDisplay()
+        {
+            if (_rateLimitLabel == null)
+            {
+                return;
+            }
+
+            _rateLimitLabel.ForeColor = Color.FromArgb(210, 219, 255);
+            int attemptsLeft = Math.Max(3 - _resendAttempts, 0);
+            _rateLimitLabel.Text = $"Lần gửi còn lại: {attemptsLeft}/3";
+            _rateLimitLabel.Visible = true;
+        }
+
         private void ShowError(string message, params TextBox[] inputs)
         {
             if (_errorLabel != null)
             {
                 _errorLabel.Text = message;
                 _errorLabel.Visible = true;
-                _errorLabel.Height = MeasureLabelHeight(_errorLabel, message);
-                ReflowLayout();
             }
 
             if (inputs == null)
@@ -525,146 +598,8 @@ namespace QLTN.Forms
 
             _errorLabel.Visible = false;
             _errorLabel.Text = string.Empty;
-            _errorLabel.Height = 0;
-            ReflowLayout();
         }
 
-        private void ReflowLayout()
-        {
-            if (_mainPanel == null)
-            {
-                return;
-            }
-
-            const int panelTopPadding = 36;
-            const int titleSpacing = 48;
-            const int instructionSpacing = 14;
-            const int noteSpacing = 18;
-            const int labelToInputSpacing = 6;
-            const int buttonSpacing = 22;
-            const int linkSpacing = 14;
-            const int errorSpacingVisible = 18;
-            const int errorSpacingHidden = 10;
-            const int bottomPadding = 30;
-
-            int currentY = panelTopPadding;
-            int centerX = CenterContentX(_mainPanel.Width, ContentWidth);
-
-            if (_titleLabel != null)
-            {
-                _titleLabel.Left = 0;
-                _titleLabel.Width = _mainPanel.Width;
-                _titleLabel.Top = currentY;
-                currentY += _titleLabel.Height + titleSpacing;
-            }
-
-            if (_instructionLabel != null)
-            {
-                _instructionLabel.Left = centerX;
-                _instructionLabel.Width = ContentWidth;
-                _instructionLabel.Top = currentY;
-                _instructionLabel.Height = MeasureLabelHeight(_instructionLabel, _instructionLabel.Text);
-                currentY = _instructionLabel.Bottom + instructionSpacing;
-            }
-
-            if (_noteLabel != null)
-            {
-                _noteLabel.Left = centerX;
-                _noteLabel.Width = ContentWidth;
-                _noteLabel.Top = currentY;
-                _noteLabel.Height = MeasureLabelHeight(_noteLabel, _noteLabel.Text);
-                currentY = _noteLabel.Bottom + 8;
-            }
-
-            if (_countdownLabel != null)
-            {
-                _countdownLabel.Left = centerX;
-                _countdownLabel.Width = ContentWidth;
-                _countdownLabel.Top = currentY;
-                currentY = _countdownLabel.Bottom + noteSpacing;
-            }
-
-            if (_codeLabel != null)
-            {
-                _codeLabel.Left = centerX;
-                _codeLabel.Width = ContentWidth;
-                _codeLabel.Top = currentY;
-                currentY = _codeLabel.Bottom + labelToInputSpacing;
-            }
-
-            if (_codeTextBox != null)
-            {
-                _codeTextBox.Left = centerX;
-                _codeTextBox.Top = currentY;
-                currentY = _codeTextBox.Bottom + buttonSpacing;
-            }
-
-            if (_verifyButton != null)
-            {
-                _verifyButton.Left = centerX;
-                _verifyButton.Top = currentY;
-                currentY = _verifyButton.Bottom + linkSpacing;
-            }
-
-            if (_resendLink != null)
-            {
-                _resendLink.Left = CenterContentX(_mainPanel.Width, _resendLink.Width);
-                _resendLink.Top = currentY;
-                currentY = _resendLink.Bottom + linkSpacing;
-            }
-
-            if (_rateLimitLabel != null && _rateLimitLabel.Visible)
-            {
-                _rateLimitLabel.Left = centerX;
-                _rateLimitLabel.Width = ContentWidth;
-                _rateLimitLabel.Top = currentY;
-                currentY = _rateLimitLabel.Bottom + linkSpacing;
-            }
-
-            if (_backLink != null)
-            {
-                _backLink.Left = CenterContentX(_mainPanel.Width, _backLink.Width);
-                _backLink.Top = currentY;
-                currentY = _backLink.Bottom + linkSpacing;
-            }
-
-            if (_errorLabel != null)
-            {
-                _errorLabel.Left = centerX;
-                _errorLabel.Width = ContentWidth;
-                _errorLabel.Top = currentY;
-                if (_errorLabel.Visible && _errorLabel.Height > 0)
-                {
-                    currentY = _errorLabel.Bottom + errorSpacingVisible;
-                }
-                else
-                {
-                    currentY += errorSpacingHidden;
-                }
-            }
-
-            currentY += bottomPadding;
-
-            _mainPanel.Height = currentY;
-            CenterControl(_mainPanel);
-        }
-
-        private static int MeasureLabelHeight(Label label, string message)
-        {
-            if (label == null || string.IsNullOrEmpty(message))
-            {
-                return 0;
-            }
-
-            Size proposedSize = new Size(ContentWidth, int.MaxValue);
-            Size measuredSize = TextRenderer.MeasureText(
-                message,
-                label.Font,
-                proposedSize,
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
-
-            return Math.Max(measuredSize.Height, label.Font.Height);
-        }
 
         private void ShowNextForm<TForm>() where TForm : Form, new()
         {

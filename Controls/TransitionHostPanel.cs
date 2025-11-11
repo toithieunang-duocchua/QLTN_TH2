@@ -7,8 +7,9 @@ using System.Windows.Forms;
 namespace QLTN.Controls
 {
     /// <summary>
-    /// Hosts embedded forms and provides a subtle cross-fade animation
-    /// when switching between them to avoid the default WinForms flicker.
+    /// Hosts embedded forms and optionally provides a subtle cross-fade animation
+    /// when switching between them. Animation can be disabled to prioritise snappy
+    /// navigation without the additional overhead of bitmap snapshots.
     /// </summary>
     internal sealed class TransitionHostPanel : Panel
     {
@@ -23,6 +24,8 @@ namespace QLTN.Controls
 
         private Timer animationTimer;
         private int elapsed;
+
+        public bool EnableTransitions { get; set; } = false;
 
         public TransitionHostPanel()
         {
@@ -54,6 +57,12 @@ namespace QLTN.Controls
             }
 
             PrepareForm(form);
+
+            if (!EnableTransitions)
+            {
+                ShowFormWithoutAnimation(form);
+                return;
+            }
 
             SuspendLayout();
 
@@ -152,10 +161,12 @@ namespace QLTN.Controls
             {
                 SuspendLayout();
 
-                if (currentForm != null)
+                if (currentForm != null && !ReferenceEquals(currentForm, incomingForm))
                 {
                     Controls.Remove(currentForm);
-                    currentForm.Dispose();
+                    currentForm.Visible = false;
+                    currentForm.Enabled = false;
+                    currentForm.Hide();
                 }
 
                 incomingForm.Visible = true;
@@ -179,7 +190,9 @@ namespace QLTN.Controls
             if (currentForm != null && !ReferenceEquals(currentForm, form))
             {
                 Controls.Remove(currentForm);
-                currentForm.Dispose();
+                currentForm.Visible = false;
+                currentForm.Enabled = false;
+                currentForm.Hide();
             }
 
             form.Visible = true;
@@ -217,6 +230,55 @@ namespace QLTN.Controls
             {
                 currentForm.Visible = true;
                 currentForm.Enabled = true;
+            }
+        }
+
+        private void ShowFormWithoutAnimation(Form form)
+        {
+            // Đảm bảo không có animation đang chạy
+            if (animationTimer.Enabled)
+            {
+                CancelAnimation();
+            }
+
+            SuspendLayout();
+
+            try
+            {
+                // Xóa form cũ trước khi thêm form mới để tránh HashInsertFailed
+                if (currentForm != null && !ReferenceEquals(currentForm, form))
+                {
+                    if (Controls.Contains(currentForm))
+                    {
+                        currentForm.Visible = false;
+                        currentForm.Enabled = false;
+                        currentForm.Hide();
+                        Controls.Remove(currentForm);
+                    }
+                }
+
+                // Chuẩn bị form mới
+                PrepareForm(form);
+                form.Bounds = new Rectangle(Point.Empty, Size);
+
+                // Thêm form mới nếu chưa có
+                if (!Controls.Contains(form))
+                {
+                    Controls.Add(form);
+                }
+
+                // Hiển thị form mới
+                form.Visible = true;
+                form.Enabled = true;
+                form.Show();
+                form.BringToFront();
+
+                currentForm = form;
+            }
+            finally
+            {
+                ResumeLayout(true);
+                Invalidate();
             }
         }
 

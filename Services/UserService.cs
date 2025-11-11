@@ -48,7 +48,7 @@ namespace QLTN.Services
                 }
             }
 
-            const string query = @"SELECT TOP 1 id, hoTen, soDienThoai, email, matKhau, gioiTinh, trangThai, lanDangNhapCuoi, ngayTao
+            const string query = @"SELECT TOP 1 *
                                    FROM nguoidung
                                    WHERE soDienThoai = @Phone AND trangThai = 1";
 
@@ -207,7 +207,7 @@ namespace QLTN.Services
             }
 
             string sanitizedPhone = InputSanitizer.Sanitize(phone);
-            const string query = @"SELECT TOP 1 id, hoTen, soDienThoai, email, matKhau, gioiTinh, trangThai, lanDangNhapCuoi, ngayTao
+            const string query = @"SELECT TOP 1 *
                                    FROM nguoidung
                                    WHERE soDienThoai = @Phone AND trangThai = 1";
 
@@ -220,6 +220,54 @@ namespace QLTN.Services
             }
 
             return null;
+        }
+
+        public User GetUserById(int userId)
+        {
+            const string query = @"SELECT TOP 1 *
+                                   FROM nguoidung
+                                   WHERE id = @Id";
+
+            SqlParameter[] parameters = { new SqlParameter("@Id", userId) };
+            DataTable table = DatabaseConnection.Instance.ExecuteQuery(query, parameters);
+            return table.Rows.Count == 0 ? null : MapUser(table.Rows[0]);
+        }
+
+        public bool ChangePassword(int userId, string currentPassword, string newPassword)
+        {
+            if (userId <= 0 || string.IsNullOrWhiteSpace(newPassword))
+            {
+                return false;
+            }
+
+            const string selectQuery = "SELECT matKhau FROM nguoidung WHERE id = @Id";
+            SqlParameter[] selectParameters = { new SqlParameter("@Id", userId) };
+            object result = DatabaseConnection.Instance.ExecuteScalar(selectQuery, selectParameters);
+
+            if (result == null || result == DBNull.Value)
+            {
+                return false;
+            }
+
+            string storedPassword = Convert.ToString(result);
+            string sanitizedCurrent = currentPassword ?? string.Empty;
+            bool matches = PasswordHasher.VerifyPassword(sanitizedCurrent, storedPassword)
+                           || string.Equals(sanitizedCurrent, storedPassword, StringComparison.Ordinal);
+
+            if (!matches)
+            {
+                return false;
+            }
+
+            string hashedNewPassword = PasswordHasher.HashPassword(newPassword);
+            const string updateQuery = "UPDATE nguoidung SET matKhau = @Password, ngayCapNhat = GETDATE() WHERE id = @Id";
+            SqlParameter[] updateParameters =
+            {
+                new SqlParameter("@Password", hashedNewPassword),
+                new SqlParameter("@Id", userId)
+            };
+
+            return DatabaseConnection.Instance.ExecuteNonQuery(updateQuery, updateParameters) > 0;
         }
 
         private static void UpgradePasswordHash(int userId, string hashedPassword)
@@ -239,14 +287,23 @@ namespace QLTN.Services
             return new User
             {
                 Id = row.Field<int>("id"),
+                Username = row.Table.Columns.Contains("tenDangNhap") ? row.Field<string>("tenDangNhap") : null,
                 Name = row.Field<string>("hoTen"),
                 Phone = row.Field<string>("soDienThoai"),
                 Email = row.Field<string>("email"),
                 Password = null,
                 Gender = row.Field<string>("gioiTinh"),
+                Role = row.Table.Columns.Contains("vaiTro") ? row.Field<string>("vaiTro") : null,
                 IsActive = row.Field<bool?>("trangThai") ?? false,
                 LastLoginDate = row.Field<DateTime?>("lanDangNhapCuoi"),
-                CreatedDate = row.Field<DateTime?>("ngayTao") ?? DateTime.Now
+                CreatedDate = row.Field<DateTime?>("ngayTao") ?? DateTime.Now,
+                UpdatedDate = row.Field<DateTime?>("ngayCapNhat"),
+                TwoFactorEnabled = row.Table.Columns.Contains("isTwoFactorEnabled") && (row.Field<bool?>("isTwoFactorEnabled") ?? false),
+                PreferredLanguage = row.Table.Columns.Contains("preferredLanguage") ? row.Field<string>("preferredLanguage") : "vi",
+                PreferredTheme = row.Table.Columns.Contains("preferredTheme") ? row.Field<string>("preferredTheme") : "light",
+                NotifyEmail = row.Table.Columns.Contains("notifyEmail") ? (row.Field<bool?>("notifyEmail") ?? true) : true,
+                NotifySms = row.Table.Columns.Contains("notifySms") && (row.Field<bool?>("notifySms") ?? false),
+                NotifyApp = row.Table.Columns.Contains("notifyApp") ? (row.Field<bool?>("notifyApp") ?? true) : true
             };
         }
 

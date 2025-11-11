@@ -160,6 +160,7 @@ WHERE id = @Id";
             };
 
             DatabaseConnection.Instance.ExecuteNonQuery(query, parameters);
+            AuditLogger.LogHouseUpdated(house.Id);
             HouseSelectionManager.NotifyHouseListChanged();
         }
 
@@ -236,6 +237,50 @@ WHERE idCanNha = @HouseId
             return Convert.ToInt32(result);
         }
 
+        public IReadOnlyList<HouseRoomExportRow> GetHouseRoomExportRows()
+        {
+            const string query = @"
+SELECT c.id AS HouseId,
+       c.maNha AS HouseCode,
+       c.tenNha AS HouseName,
+       COALESCE(NULLIF(c.streetAddress, ''), c.diaChi) AS Address,
+       c.dienTich AS HouseArea,
+       c.soTang AS FloorCount,
+       c.tongSoPhong AS TotalRooms,
+       p.maPhong AS RoomCode,
+       p.tang AS RoomFloor,
+       p.dienTich AS RoomArea,
+       p.giaThue AS RoomRent,
+       p.trangThai AS RoomStatus
+FROM cannha AS c
+LEFT JOIN phong AS p ON p.idCanNha = c.id
+ORDER BY c.tenNha, p.maPhong";
+
+            DataTable table = DatabaseConnection.Instance.ExecuteQuery(query);
+            List<HouseRoomExportRow> rows = new List<HouseRoomExportRow>(table.Rows.Count);
+
+            foreach (DataRow row in table.Rows)
+            {
+                rows.Add(new HouseRoomExportRow
+                {
+                    HouseId = row.Field<int>("HouseId"),
+                    HouseCode = row.Field<string>("HouseCode") ?? string.Empty,
+                    HouseName = row.Field<string>("HouseName") ?? string.Empty,
+                    Address = row.Field<string>("Address") ?? string.Empty,
+                    HouseArea = row.IsNull("HouseArea") ? (decimal?)null : Convert.ToDecimal(row["HouseArea"]),
+                    FloorCount = row.Field<int?>("FloorCount"),
+                    TotalRooms = row.Field<int?>("TotalRooms") ?? 0,
+                    RoomCode = row.Field<string>("RoomCode") ?? string.Empty,
+                    RoomFloor = row.Field<int?>("RoomFloor"),
+                    RoomArea = row.IsNull("RoomArea") ? (decimal?)null : Convert.ToDecimal(row["RoomArea"]),
+                    RoomRent = row.IsNull("RoomRent") ? (decimal?)null : Convert.ToDecimal(row["RoomRent"]),
+                    RoomStatus = row.Field<string>("RoomStatus") ?? string.Empty
+                });
+            }
+
+            return rows;
+        }
+
         private static House MapHouse(DataRow row)
         {
             return new House
@@ -250,7 +295,7 @@ WHERE idCanNha = @HouseId
                 FloorCount = row.IsNull("soTang") ? null : (int?)Convert.ToInt32(row["soTang"]),
                 RoomCount = row.Field<int?>("tongSoPhong") ?? 0,
                 Notes = row.Field<string>("ghiChu") ?? string.Empty,
-                CreatedAt = row.Field<DateTime>("ngayTao"),
+                CreatedAt = row.Field<DateTime?>("ngayTao") ?? DateTime.MinValue,
                 UpdatedAt = row.Field<DateTime?>("ngayCapNhat")
             };
         }

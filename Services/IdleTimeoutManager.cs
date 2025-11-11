@@ -14,6 +14,8 @@ namespace QLTN.Services
         private DateTime _lastActivityTime;
         private Form _mainForm;
         private bool _isDisposed;
+        private InputActivityMessageFilter _messageFilter;
+        private bool _messageFilterRegistered;
 
         [DllImport("user32.dll")]
         private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
@@ -47,7 +49,8 @@ namespace QLTN.Services
             _idleTimer.Interval = 5000; // 5 giây
             _idleTimer.Tick += IdleTimer_Tick;
 
-            // Hook vào các events để detect activity
+            _messageFilter = new InputActivityMessageFilter(ResetIdleTimer);
+
             HookFormEvents();
         }
 
@@ -57,12 +60,14 @@ namespace QLTN.Services
                 throw new ObjectDisposedException(nameof(IdleTimeoutManager));
 
             _lastActivityTime = DateTime.Now;
+            RegisterMessageFilter();
             _idleTimer.Start();
         }
 
         public void Stop()
         {
             _idleTimer?.Stop();
+            UnregisterMessageFilter();
         }
 
         public void ResetIdleTimer()
@@ -75,33 +80,8 @@ namespace QLTN.Services
             if (_mainForm == null || _mainForm.IsDisposed)
                 return;
 
-            // Hook vào main form
-            _mainForm.MouseMove += OnActivity;
-            _mainForm.KeyDown += OnActivity;
-            _mainForm.Click += OnActivity;
-
-            // Hook vào tất cả controls
-            HookControlsRecursive(_mainForm);
-        }
-
-        private void HookControlsRecursive(Control parent)
-        {
-            foreach (Control control in parent.Controls)
-            {
-                control.MouseMove += OnActivity;
-                control.KeyDown += OnActivity;
-                control.Click += OnActivity;
-
-                if (control.HasChildren)
-                {
-                    HookControlsRecursive(control);
-                }
-            }
-        }
-
-        private void OnActivity(object sender, EventArgs e)
-        {
-            ResetIdleTimer();
+            _mainForm.FormClosed += (_, __) => Dispose();
+            _mainForm.HandleDestroyed += (_, __) => Dispose();
         }
 
         private void IdleTimer_Tick(object sender, EventArgs e)
@@ -162,32 +142,74 @@ namespace QLTN.Services
                 _idleTimer.Dispose();
             }
 
-            // Unhook events
-            if (_mainForm != null && !_mainForm.IsDisposed)
-            {
-                _mainForm.MouseMove -= OnActivity;
-                _mainForm.KeyDown -= OnActivity;
-                _mainForm.Click -= OnActivity;
-                UnhookControlsRecursive(_mainForm);
-            }
-
+            UnregisterMessageFilter();
             _mainForm = null;
         }
 
-        private void UnhookControlsRecursive(Control parent)
+        private void RegisterMessageFilter()
         {
-            foreach (Control control in parent.Controls)
+            if (_messageFilterRegistered || _messageFilter == null)
             {
-                control.MouseMove -= OnActivity;
-                control.KeyDown -= OnActivity;
-                control.Click -= OnActivity;
+                return;
+            }
 
-                if (control.HasChildren)
+            Application.AddMessageFilter(_messageFilter);
+            _messageFilterRegistered = true;
+        }
+
+        private void UnregisterMessageFilter()
+        {
+            if (!_messageFilterRegistered || _messageFilter == null)
+            {
+                return;
+            }
+
+            Application.RemoveMessageFilter(_messageFilter);
+            _messageFilterRegistered = false;
+        }
+
+        private sealed class InputActivityMessageFilter : IMessageFilter
+        {
+            private readonly Action _onActivity;
+
+            public InputActivityMessageFilter(Action onActivity)
+            {
+                _onActivity = onActivity ?? throw new ArgumentNullException(nameof(onActivity));
+            }
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                switch (m.Msg)
                 {
-                    UnhookControlsRecursive(control);
+                    case WM_MOUSEMOVE:
+                    case WM_LBUTTONDOWN:
+                    case WM_LBUTTONUP:
+                    case WM_RBUTTONDOWN:
+                    case WM_RBUTTONUP:
+                    case WM_MOUSEWHEEL:
+                    case WM_MOUSEHWHEEL:
+                    case WM_KEYDOWN:
+                    case WM_KEYUP:
+                    case WM_SYSKEYDOWN:
+                    case WM_SYSKEYUP:
+                        _onActivity();
+                        break;
                 }
+
+                return false;
             }
         }
+
+        private const int WM_MOUSEMOVE = 0x0200;
+        private const int WM_LBUTTONDOWN = 0x0201;
+        private const int WM_LBUTTONUP = 0x0202;
+        private const int WM_RBUTTONDOWN = 0x0204;
+        private const int WM_RBUTTONUP = 0x0205;
+        private const int WM_MOUSEWHEEL = 0x020A;
+        private const int WM_MOUSEHWHEEL = 0x020E;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int WM_KEYUP = 0x0101;
+        private const int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_SYSKEYUP = 0x0105;
     }
 }
-

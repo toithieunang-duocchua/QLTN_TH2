@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Configuration;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QLTN.Controls;
@@ -12,6 +13,13 @@ namespace QLTN.Forms
     {
         private const int ContentWidth = 320;
         private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
+        private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
+        private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
+        private static readonly Color AccentGlowSecondary = Color.FromArgb(95, 56, 189, 248);
+        private static readonly Color PanelFillTop = Color.FromArgb(210, 30, 41, 92);
+        private static readonly Color PanelFillBottom = Color.FromArgb(190, 18, 24, 61);
+        private static readonly Color PanelBorderColor = Color.FromArgb(140, 180, 198, 255);
         private readonly UserService userService = new UserService();
         private readonly EmailVerificationService verificationService = new EmailVerificationService();
         private Panel _mainPanel;
@@ -39,16 +47,23 @@ namespace QLTN.Forms
             }
         }
 
+        protected override Color BackgroundGradientTopColor => GradientTopColor;
+        protected override Color BackgroundGradientBottomColor => GradientBottomColor;
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            // Khi design mode, không vẽ nền đen từ ThemedForm
             if (DesignMode)
             {
                 e.Graphics.Clear(BackColor);
                 return;
             }
-            
+
             base.OnPaintBackground(e);
+
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+            DrawAccentGlow(e.Graphics, new RectangleF(-0.30f * width, -0.42f * height, width * 0.9f, height * 1.15f), AccentGlowPrimary);
+            DrawAccentGlow(e.Graphics, new RectangleF(width * 0.34f, height * 0.30f, width * 0.92f, height * 1.05f), AccentGlowSecondary);
         }
 
         private bool _isSetup = false;
@@ -92,10 +107,10 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
-            _mainPanel = CreateSurfacePanel(new Size(400, 340));
+            _mainPanel = CreateAuthFrostedPanel(new Size(420, 440), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
             _mainPanel.Anchor = AnchorStyles.None;
-            _mainPanel.MinimumSize = new Size(400, 0);
-            _mainPanel.MaximumSize = new Size(400, int.MaxValue);
+            _mainPanel.MinimumSize = new Size(420, 0);
+            _mainPanel.MaximumSize = new Size(420, int.MaxValue);
             Controls.Add(_mainPanel);
             AttachCentering(_mainPanel);
 
@@ -103,7 +118,7 @@ namespace QLTN.Forms
             {
                 Text = "Quên mật khẩu",
                 Font = new Font("Segoe UI", 24, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(240, 244, 255),
                 Size = new Size(_mainPanel.Width, 40),
                 TextAlign = ContentAlignment.MiddleCenter
             };
@@ -113,7 +128,7 @@ namespace QLTN.Forms
             {
                 Text = "Nhập email của bạn để nhận mã xác minh.",
                 Font = new Font("Segoe UI", 11),
-                ForeColor = SecondaryTextColor,
+                ForeColor = Color.White,
                 Size = new Size(ContentWidth, 0),
                 MaximumSize = new Size(ContentWidth, 0),
                 TextAlign = ContentAlignment.MiddleCenter
@@ -130,6 +145,7 @@ namespace QLTN.Forms
                 Font = new Font("Segoe UI", 12)
             };
             StyleInputTextBox(_emailTextBox);
+            ApplyLightInputPalette(_emailTextBox);
             _emailTextBox.TextChanged += (s, e) =>
             {
                 SetValidationState(_emailTextBox, ValidationState.Neutral);
@@ -178,7 +194,7 @@ namespace QLTN.Forms
             {
                 Text = text,
                 Font = new Font("Segoe UI", 10),
-                ForeColor = SecondaryTextColor,
+                ForeColor = Color.White,
                 Size = new Size(width, 20),
                 Location = new Point(left, y),
                 TextAlign = ContentAlignment.MiddleLeft
@@ -198,6 +214,10 @@ namespace QLTN.Forms
                 TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(link);
+            link.ForeColor = Color.White;
+            link.LinkColor = Color.FromArgb(200, 224, 255);
+            link.ActiveLinkColor = Color.FromArgb(230, 244, 255);
+            link.VisitedLinkColor = Color.FromArgb(200, 224, 255);
             return link;
         }
 

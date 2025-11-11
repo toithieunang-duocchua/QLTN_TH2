@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -202,7 +203,7 @@ namespace QLTN.Forms
 
             Label lblMeta = new Label
             {
-                Text = $"{areaPart} • {floorPart} • {roomPart}",
+                Text = $"{areaPart} - {floorPart} - {roomPart}",
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(148, 163, 184),
                 AutoSize = true,
@@ -396,46 +397,146 @@ namespace QLTN.Forms
 
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                sfd.Filter = "CSV files (*.csv)|*.csv|Excel files (*.xlsx)|*.xlsx";
+                sfd.Filter = "CSV files (*.csv)|*.csv";
                 sfd.FileName = $"DanhSachNha_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-                sfd.Title = "Xuất danh sách nhà";
+                sfd.Title = "Xuất danh sách nhà & phòng";
 
                 if (sfd.ShowDialog() == DialogResult.OK)
                 {
                     try
                     {
-                        ExportHousesToCSV(sfd.FileName);
-                        MessageBox.Show($"Đã xuất {houses.Count} căn nhà thành công!", 
-                            "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ExportSummary summary = ExportHousesToCsv(sfd.FileName);
+                        MessageBox.Show(
+                            $"Đã xuất {summary.HouseCount} nhà / {summary.RoomCount} phòng ({summary.RowCount} dòng) thành công!",
+                            "Thành công",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"Lỗi khi xuất file: {ex.Message}", 
-                            "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(
+                            $"Lỗi khi xuất file: {ex.Message}",
+                            "Lỗi",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error);
                     }
                 }
             }
         }
 
-        private void ExportHousesToCSV(string filePath)
+        private ExportSummary ExportHousesToCsv(string filePath)
         {
-            StringBuilder csv = new StringBuilder();
-            csv.AppendLine("Ten nha,Dia chi,Dien tich (m2),So tang,So phong");
-
-            foreach (var house in houses)
+            IReadOnlyList<HouseRoomExportRow> exportRows = houseService.GetHouseRoomExportRows();
+            if (exportRows.Count == 0)
             {
-                string name = string.IsNullOrWhiteSpace(house.Name) ? "(Chua dat ten)" : house.Name;
-                string address = string.IsNullOrWhiteSpace(house.Address) ? "" : house.Address;
-                string area = house.Area.HasValue ? house.Area.Value.ToString("0.##") : "";
-                string floors = house.FloorCount.HasValue ? house.FloorCount.Value.ToString() : "";
-                string rooms = house.RoomCount.ToString();
-
-                csv.AppendLine($"\"{name}\",\"{address}\",\"{area}\",\"{floors}\",\"{rooms}\"");
+                throw new InvalidOperationException("Chưa có dữ liệu nhà/phòng trong hệ thống.");
             }
 
-            File.WriteAllText(filePath, csv.ToString(), Encoding.UTF8);
+            HashSet<int> houseIds = new HashSet<int>();
+            int roomCount = 0;
+
+            using (FileStream stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(false)))
+            {
+                writer.WriteLine("Ma nha,Ten nha,Dia chi,Dien tich nha (m2),So tang,Tong so phong,Ma phong,Tang phong,Dien tich phong (m2),Gia thue (VND),Trang thai phong");
+
+                foreach (HouseRoomExportRow row in exportRows)
+                {
+                    houseIds.Add(row.HouseId);
+                    if (!string.IsNullOrWhiteSpace(row.RoomCode))
+                    {
+                        roomCount++;
+                    }
+
+                    string[] values =
+                    {
+                        EscapeCsv(row.HouseCode),
+                        EscapeCsv(string.IsNullOrWhiteSpace(row.HouseName) ? "(Chưa đặt tên)" : row.HouseName),
+                        EscapeCsv(row.Address ?? string.Empty),
+                        EscapeCsv(FormatNumber(row.HouseArea)),
+                        EscapeCsv(row.FloorCount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty),
+                        EscapeCsv(row.TotalRooms.ToString(CultureInfo.InvariantCulture)),
+                        EscapeCsv(row.RoomCode),
+                        EscapeCsv(row.RoomFloor?.ToString(CultureInfo.InvariantCulture) ?? string.Empty),
+                        EscapeCsv(FormatNumber(row.RoomArea)),
+                        EscapeCsv(FormatCurrency(row.RoomRent)),
+                        EscapeCsv(FormatRoomStatus(row.RoomStatus))
+                    };
+
+                    writer.WriteLine(string.Join(",", values));
+                }
+            }
+
+            return new ExportSummary
+            {
+                RowCount = exportRows.Count,
+                HouseCount = houseIds.Count,
+                RoomCount = roomCount
+            };
         }
 
+        private static string EscapeCsv(string value)
+        {
+            value ??= string.Empty;
+            string sanitized = value.Replace("\"", "\"\"");
+            return $"\"{sanitized}\"";
+        }
+
+        private static string FormatNumber(decimal? value)
+        {
+            return value.HasValue ? value.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+        }
+
+        private static string FormatCurrency(decimal? value)
+        {
+            return value.HasValue ? value.Value.ToString("N0", CultureInfo.InvariantCulture) : string.Empty;
+        }
+
+        private static string FormatRoomStatus(string databaseStatus)
+        {
+            if (string.IsNullOrWhiteSpace(databaseStatus))
+            {
+                return "Chưa cập nhật";
+            }
+
+            string normalized = databaseStatus.Trim();
+            if (normalized.IndexOf("dang", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                normalized.IndexOf("thue", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Dang thue";
+            }
+
+            if (normalized.IndexOf("du", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                normalized.IndexOf("kien", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Du kien";
+            }
+
+            if (normalized.IndexOf("sua", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Dang sua";
+            }
+
+            if (normalized.IndexOf("bao", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                normalized.IndexOf("tri", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Bao tri";
+            }
+
+            if (normalized.IndexOf("trong", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Trong";
+            }
+
+            return normalized;
+        }
+
+        private sealed class ExportSummary
+        {
+            public int RowCount { get; set; }
+            public int HouseCount { get; set; }
+            public int RoomCount { get; set; }
+        }
         private void UpdateCardWidths()
         {
             if (flowLayoutHouses.Controls.Count == 0)
@@ -443,7 +544,7 @@ namespace QLTN.Forms
                 return;
             }
 
-            // Lấy chiều rộng THỰC TẾ của container
+            // Láº¥y chiá»u rá»™ng THá»°C Táº¾ cá»§a container
             int containerWidth = flowLayoutHouses.ClientSize.Width;
             int paddingTotal = flowLayoutHouses.Padding.Horizontal;
             int availableWidth = containerWidth - paddingTotal;
@@ -524,3 +625,4 @@ namespace QLTN.Forms
         }
     }
 }
+

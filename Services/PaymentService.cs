@@ -280,6 +280,9 @@ namespace QLTN.Services
                 };
 
                 await Task.Run(() => dbConnection.ExecuteNonQuery(query, parameters));
+                AuditLogger.LogPaymentRecord(
+                    "Tao ban ghi thanh toan",
+                    $"ContractId={paymentInfo.ContractId};OrderId={paymentInfo.OrderId};Period={paymentInfo.Period};Amount={paymentInfo.Amount}");
             }
             catch (Exception ex)
             {

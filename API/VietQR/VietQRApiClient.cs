@@ -7,6 +7,7 @@ using QLTN.Models;
 using System.Net;
 using System.IO;
 using System.Drawing;
+using System.Collections.Generic;
 
 namespace QLTN.API.VietQR
 {
@@ -128,25 +129,39 @@ namespace QLTN.API.VietQR
         /// <param name="accountNo">Số tài khoản</param>
         /// <param name="amount">Số tiền</param>
         /// <param name="description">Mô tả</param>
+        /// <param name="accountName">Tên tài khoản nhận</param>
         /// <param name="template">Template (compact, compact2, qr_only, print)</param>
         /// <returns>URL Quicklink</returns>
-        public string CreateQuicklink(string bankCode, string accountNo, long amount, string description, string template = "compact")
+        public string CreateQuicklink(string bankCode, string accountNo, long amount, string description, string accountName, string template = "compact")
         {
             try
             {
-                var quicklinkUrl = $"https://img.vietqr.io/image/{bankCode}-{accountNo}-{template}.jpg";
+                string normalizedTemplate = string.IsNullOrWhiteSpace(template) ? "compact" : template;
+                string quicklinkUrl = $"https://img.vietqr.io/image/{bankCode}-{accountNo}-{normalizedTemplate}.jpg";
+
+                List<string> parameters = new List<string>();
                 
                 if (amount > 0)
                 {
-                    quicklinkUrl += $"?amount={amount}";
+                    parameters.Add($"amount={amount}");
                 }
                 
                 if (!string.IsNullOrEmpty(description))
                 {
                     var encodedDescription = Uri.EscapeDataString(description);
-                    quicklinkUrl += $"&addInfo={encodedDescription}";
+                    parameters.Add($"addInfo={encodedDescription}");
                 }
-                
+
+                if (!string.IsNullOrWhiteSpace(accountName))
+                {
+                    parameters.Add($"accountName={Uri.EscapeDataString(accountName)}");
+                }
+
+                if (parameters.Count > 0)
+                {
+                    quicklinkUrl += $"?{string.Join("&", parameters)}";
+                }
+
                 return quicklinkUrl;
             }
             catch (Exception ex)

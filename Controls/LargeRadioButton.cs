@@ -15,6 +15,8 @@ namespace QLTN.Forms
             ForeColor = Color.White;
             BackColor = Color.Transparent;
             DoubleBuffered = true;
+            UseVisualStyleBackColor = false;
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         }
 
         public int GlyphSize
@@ -30,7 +32,14 @@ namespace QLTN.Forms
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.Clear(BackColor);
+
+            Color fillColor = BackColor;
+            if (fillColor == Color.Transparent && Parent != null)
+            {
+                fillColor = Parent.BackColor;
+            }
+
+            e.Graphics.Clear(fillColor);
 
             Rectangle glyphRect = new Rectangle(0, (Height - glyphSize) / 2, glyphSize, glyphSize);
             using (Pen pen = new Pen(ForeColor, 2))
@@ -58,7 +67,7 @@ namespace QLTN.Forms
 
             if (Focused && ShowFocusCues)
             {
-                ControlPaint.DrawFocusRectangle(e.Graphics, textRect, ForeColor, BackColor);
+                ControlPaint.DrawFocusRectangle(e.Graphics, textRect, ForeColor, fillColor);
             }
         }
 

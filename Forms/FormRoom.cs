@@ -50,43 +50,54 @@ namespace QLTN.Forms
 
             dataGridViewRooms.AutoGenerateColumns = false;
             dataGridViewRooms.Columns.Clear();
+            dataGridViewRooms.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            dataGridViewRooms.AllowUserToResizeColumns = false;
+            dataGridViewRooms.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
 
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colCode",
-                HeaderText = "Ma phong",
+                HeaderText = "Mã phòng",
                 DataPropertyName = nameof(Room.Code),
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 150,
-                MinimumWidth = 120
+                MinimumWidth = 150,
+                Resizable = DataGridViewTriState.False
             });
 
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colFloor",
-                HeaderText = "Tang",
+                HeaderText = "Tầng",
                 DataPropertyName = nameof(Room.Floor),
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 100,
-                MinimumWidth = 80,
+                MinimumWidth = 100,
+                Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
             });
 
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colArea",
-                HeaderText = "Dien tich (m2)",
+                HeaderText = "Diện tích (m²)",
                 DataPropertyName = nameof(Room.Area),
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 140,
-                MinimumWidth = 120,
+                MinimumWidth = 140,
+                Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##" }
             });
 
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colRent",
-                HeaderText = "Gia thue (VND)",
+                HeaderText = "Giá thuê (VNĐ)",
                 DataPropertyName = nameof(Room.RentPrice),
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 180,
-                MinimumWidth = 140,
+                MinimumWidth = 180,
+                Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle
                 {
                     Format = "N0",
@@ -97,20 +108,24 @@ namespace QLTN.Forms
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colStatus",
-                HeaderText = "Trang thai",
+                HeaderText = "Trạng thái",
                 DataPropertyName = nameof(Room.Status),
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 150,
-                MinimumWidth = 120
+                MinimumWidth = 150,
+                Resizable = DataGridViewTriState.False
             });
 
             DataGridViewButtonColumn actionColumn = new DataGridViewButtonColumn
             {
                 Name = "colAction",
-                HeaderText = "Thao tac",
-                Text = "Xem chi tiet",
+                HeaderText = "Thao tác",
+                Text = "Xem chi tiết",
                 UseColumnTextForButtonValue = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 140,
-                MinimumWidth = 120
+                MinimumWidth = 140,
+                Resizable = DataGridViewTriState.False
             };
             dataGridViewRooms.Columns.Add(actionColumn);
 
@@ -132,8 +147,8 @@ namespace QLTN.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Khong the tai danh sach phong.{Environment.NewLine}Chi tiet: {ex.Message}",
-                    "Loi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Không thể tải danh sách phòng.{Environment.NewLine}Chi tiết: {ex.Message}",
+                    "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -153,23 +168,23 @@ namespace QLTN.Forms
                 switch (status)
                 {
                     case RoomStatus.Occupied:
-                        e.Value = "Dang thue";
+                        e.Value = "Đang thuê";
                         e.CellStyle.ForeColor = Color.FromArgb(231, 76, 60);
                         break;
                     case RoomStatus.Reserved:
-                        e.Value = "Du kien";
+                        e.Value = "Dự kiến";
                         e.CellStyle.ForeColor = Color.FromArgb(243, 156, 18);
                         break;
                     case RoomStatus.UnderRepair:
-                        e.Value = "Dang sua";
+                        e.Value = "Đang sửa";
                         e.CellStyle.ForeColor = Color.FromArgb(155, 89, 182);
                         break;
                     case RoomStatus.Maintenance:
-                        e.Value = "Bao tri";
+                        e.Value = "Bảo trì";
                         e.CellStyle.ForeColor = Color.FromArgb(230, 126, 34);
                         break;
                     default:
-                        e.Value = "Trong";
+                        e.Value = "Trống";
                         e.CellStyle.ForeColor = Color.FromArgb(46, 204, 113);
                         break;
                 }
@@ -209,29 +224,29 @@ namespace QLTN.Forms
         {
             if (rooms.Count == 0)
             {
-                MessageBox.Show("Khong co phong nao de xuat.", "Thong bao", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Không có phòng nào để xuất.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
                 string houseName = string.IsNullOrWhiteSpace(house.Name) ? "Nha" : house.Name;
-                sfd.Filter = "CSV files (*.csv)|*.csv|Excel files (*.xlsx)|*.xlsx";
+                sfd.Filter = "Tệp CSV (*.csv)|*.csv|Tệp Excel (*.xlsx)|*.xlsx";
                 sfd.FileName = $"Phong_{houseName}_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-                sfd.Title = $"Xuat danh sach phong cua {houseName}";
+                sfd.Title = $"Xuất danh sách phòng của {houseName}";
 
                 if (sfd.ShowDialog() == DialogResult.OK)
                 {
                     try
                     {
                         ExportRoomsToCSV(sfd.FileName);
-                        MessageBox.Show($"Da xuat {rooms.Count} phong cua {houseName} thanh cong!", 
-                            "Thanh cong", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show($"Đã xuất {rooms.Count} phòng của {houseName} thành công!",
+                            "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"Loi khi xuat file: {ex.Message}", 
-                            "Loi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show($"Lỗi khi xuất file: {ex.Message}",
+                            "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
             }
@@ -240,10 +255,10 @@ namespace QLTN.Forms
         private void ExportRoomsToCSV(string filePath)
         {
             StringBuilder csv = new StringBuilder();
-            csv.AppendLine($"Danh sach phong - {house.Name}");
-            csv.AppendLine($"Dia chi: {house.Address}");
+            csv.AppendLine($"Danh sách phòng - {house.Name}");
+            csv.AppendLine($"Địa chỉ: {house.Address}");
             csv.AppendLine();
-            csv.AppendLine("Ma phong,Tang,Dien tich (m2),Gia thue (VND),Trang thai");
+            csv.AppendLine("Mã phòng,Tầng,Diện tích (m²),Giá thuê (VNĐ),Trạng thái");
 
             foreach (var room in rooms)
             {
@@ -251,19 +266,19 @@ namespace QLTN.Forms
                 switch (room.Status)
                 {
                     case RoomStatus.Occupied:
-                        status = "Dang thue";
+                        status = "Đang thuê";
                         break;
                     case RoomStatus.Reserved:
-                        status = "Du kien";
+                        status = "Dự kiến";
                         break;
                     case RoomStatus.UnderRepair:
-                        status = "Dang sua";
+                        status = "Đang sửa";
                         break;
                     case RoomStatus.Maintenance:
-                        status = "Bao tri";
+                        status = "Bảo trì";
                         break;
                     default:
-                        status = "Trong";
+                        status = "Trống";
                         break;
                 }
 

@@ -73,24 +73,40 @@ namespace QLTN.Forms
                 return;
             }
 
-            if (formToRemove != null && !formToRemove.IsDisposed && hostPanel.Controls.Contains(formToRemove))
+            // Suspend layout để tránh HashInsertFailed và giảm flicker
+            hostPanel.SuspendLayout();
+            try
             {
-                hostPanel.Controls.Remove(formToRemove);
-                formToRemove.Hide();
+                // Xóa form cũ trước
+                if (formToRemove != null && !formToRemove.IsDisposed && hostPanel.Controls.Contains(formToRemove))
+                {
+                    formToRemove.Visible = false;
+                    formToRemove.Hide();
+                    hostPanel.Controls.Remove(formToRemove);
+                }
+
+                // Chuẩn bị form mới
+                currentForm = nextForm;
+                nextForm.TopLevel = false;
+                nextForm.FormBorderStyle = FormBorderStyle.None;
+                nextForm.Dock = DockStyle.Fill;
+
+                // Thêm form mới nếu chưa có
+                if (nextForm.Parent != hostPanel)
+                {
+                    if (nextForm.Parent != null)
+                    {
+                        nextForm.Parent.Controls.Remove(nextForm);
+                    }
+                    hostPanel.Controls.Add(nextForm);
+                }
+
+                nextForm.Show();
             }
-
-            currentForm = nextForm;
-            nextForm.TopLevel = false;
-            nextForm.FormBorderStyle = FormBorderStyle.None;
-            nextForm.Dock = DockStyle.Fill;
-
-            if (nextForm.Parent != hostPanel)
+            finally
             {
-                nextForm.Parent?.Controls.Remove(nextForm);
-                hostPanel.Controls.Add(nextForm);
+                hostPanel.ResumeLayout(true);
             }
-
-            nextForm.Show();
         }
 
         private static TForm GetOrCreateForm<TForm>() where TForm : Form, new()

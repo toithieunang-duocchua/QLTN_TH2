@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -14,6 +14,7 @@ namespace QLTN.Forms
         private readonly string logoPath = Path.Combine(Application.StartupPath, "Assets", "logo.png");
 
         private Panel sidebar;
+        private FlowLayoutPanel sidebarContent;
         private Panel mainPanel;
         private HouseContextHeader header;
         private bool isFullScreen = false;
@@ -24,7 +25,6 @@ namespace QLTN.Forms
         {
             InitializeComponent();
             ConfigureLayout();
-            LoadPlaceholderContent();
             contractMonitor.Start();
 
             KeyPreview = true;
@@ -79,30 +79,50 @@ namespace QLTN.Forms
             sidebar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 270,
+                Width = 220,
                 BackColor = Color.White,
-                MinimumSize = new Size(200, 0)
+                MinimumSize = new Size(180, 0)
             };
+
+            sidebarContent = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoScroll = true,
+                BackColor = Color.White,
+                Padding = new Padding(16, 24, 16, 24)
+            };
+            sidebarContent.SizeChanged += (_, __) => UpdateSidebarItemWidths();
+            sidebar.Controls.Add(sidebarContent);
 
             if (File.Exists(logoPath))
             {
+                Panel logoContainer = new Panel
+                {
+                    BackColor = Color.White,
+                    Height = 120,
+                    Width = GetSidebarItemWidth(),
+                    Margin = new Padding(0, 0, 0, 20),
+                    Tag = "LogoContainer"
+                };
                 PictureBox logo = new PictureBox
                 {
                     Image = Image.FromFile(logoPath),
                     SizeMode = PictureBoxSizeMode.Zoom,
-                    Dock = DockStyle.Top,
-                    Height = 110,
+                    Dock = DockStyle.Fill,
                     BackColor = Color.White
                 };
-                sidebar.Controls.Add(logo);
+                logoContainer.Controls.Add(logo);
+                sidebarContent.Controls.Add(logoContainer);
             }
 
             mainPanel = new Panel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.White,
-                AutoScroll = true,
-                Padding = new Padding(0, 0, 0, 10)
+                BackColor = Color.FromArgb(244, 246, 250),
+                AutoScroll = false,
+                Padding = new Padding(16, 0, 16, 16)
             };
 
             header = new HouseContextHeader
@@ -116,20 +136,24 @@ namespace QLTN.Forms
             Controls.Add(mainPanel);
             Controls.Add(header);
             Controls.Add(sidebar);
+            UpdateSidebarItemWidths();
 
             AuthNavigationManager.Initialize(mainPanel);
 
-            AddSidebarButton("\uf015", "Home", (s, e) => ShowMessage("Home"));
-            AddSidebarButton("\uf52b", "Houses & Rooms", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
-            AddSidebarButton("\uf0c0", "Tenants", (s, e) => LoadFormTenant());
-            AddSidebarButton("\uf15c", "Contracts", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
-            AddSidebarButton("\uf207", "Vehicles", (s, e) => ShowMessage("Feature coming soon"));
-            AddSidebarButton("\uf555", "Finance", (s, e) => AuthNavigationManager.LoadWinForm<MainFinanceForm>());
-            AddSidebarButton("\uf53a", "Payments", (s, e) => AuthNavigationManager.LoadWinForm<FormPayment>());
-            AddSidebarButton("\uf201", "Reports & Stats", (s, e) => ShowMessage("Reports & statistics"));
-            AddSidebarButton("\uf071", "Incident Management", (s, e) => ShowMessage("Incident management"));
-            AddSidebarButton("\uf007", "Account", (s, e) => ShowMessage("Account information"));
-            AddSidebarButton("\uf2f5", "Sign Out", (s, e) => ApplicationManager.Logout());
+            LoadDefaultContent();
+
+            AddSidebarButton("Trang chủ", (s, e) => AuthNavigationManager.LoadWinForm<MainDashboardForm>());
+            AddSidebarButton("Nhà Và Phòng", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
+            AddSidebarButton("Khách Thuêª", (s, e) => LoadFormTenant());
+            AddSidebarButton("Vân tay", (s, e) => AuthNavigationManager.LoadWinForm<FormFingerprint>());
+            AddSidebarButton("Hợp đồng", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
+            AddSidebarButton("Phương tiện", (s, e) => AuthNavigationManager.LoadWinForm<MainVehiclesForm>());
+            AddSidebarButton("Tài chính", (s, e) => AuthNavigationManager.LoadWinForm<MainFinanceForm>());
+            AddSidebarButton("Thanh toán", (s, e) => AuthNavigationManager.LoadWinForm<FormPayment>());
+            AddSidebarButton("Báo cáo thống kêª", (s, e) => AuthNavigationManager.LoadWinForm<MainReportsForm>());
+            AddSidebarButton("Quản lí sự cố»‘", (s, e) => AuthNavigationManager.LoadWinForm<MainIssueManagementForm>());
+            AddSidebarButton("Tài khoản", (s, e) => AuthNavigationManager.LoadWinForm<MainAccountForm>());
+            AddSidebarButton("Đăng xuất", (s, e) => ApplicationManager.Logout());
 
             Resize += FormMainSystem_Resize;
         }
@@ -138,50 +162,43 @@ namespace QLTN.Forms
         {
             if (Width < 1200)
             {
-                sidebar.Width = 200;
+                sidebar.Width = 180;
             }
             else if (Width < 1600)
             {
-                sidebar.Width = 250;
+                sidebar.Width = 200;
             }
             else
             {
-                sidebar.Width = 270;
+                sidebar.Width = 220;
             }
+
+            UpdateSidebarItemWidths();
         }
 
-        private Panel AddSidebarButton(string icon, string text, EventHandler onClick)
+        private Panel AddSidebarButton(string text, EventHandler onClick)
         {
             Panel container = new Panel
             {
-                Dock = DockStyle.Top,
+                Width = GetSidebarItemWidth(),
                 Height = 48,
                 BackColor = Color.White,
                 Cursor = Cursors.Hand,
                 Margin = new Padding(0),
-                Padding = new Padding(0)
+                Padding = new Padding(12, 0, 12, 0)
             };
-
-            Label lblIcon = new Label
-            {
-                Text = icon,
-                Font = new Font("Font Awesome 6 Free Solid", 16, FontStyle.Regular),
-                Dock = DockStyle.Left,
-                Width = 46,
-                TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Color.FromArgb(71, 85, 105),
-                BackColor = Color.White
-            };
+            container.Margin = new Padding(0, 0, 0, 10);
 
             Label lblText = new Label
             {
                 Text = text,
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Color.FromArgb(30, 41, 59),
                 BackColor = Color.White,
-                Padding = new Padding(8, 0, 0, 0)
+                Padding = new Padding(4, 0, 0, 0),
+                AutoEllipsis = true
             };
 
             container.MouseEnter += (_, __) =>
@@ -196,22 +213,49 @@ namespace QLTN.Forms
                 lblText.ForeColor = Color.FromArgb(30, 41, 59);
             };
 
-            container.Click += onClick;
-            lblIcon.Click += onClick;
-            lblText.Click += onClick;
+            void HandleMouseInteraction(object sender, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Left)
+                {
+                    return;
+                }
+
+                onClick(sender, EventArgs.Empty);
+            }
+
+            container.MouseUp += HandleMouseInteraction;
+            lblText.MouseUp += HandleMouseInteraction;
 
             container.Controls.Add(lblText);
-            container.Controls.Add(lblIcon);
-            sidebar.Controls.Add(container);
-            sidebar.Controls.SetChildIndex(container, 0);
+            sidebarContent.Controls.Add(container);
+            UpdateSidebarItemWidths();
 
             return container;
         }
 
-        private void LoadPlaceholderContent()
+        private void ShowFeatureInDevelopmentMessage(string featureName)
         {
-            ShowMessage("Tenants - WPF control will be integrated later");
+            if (string.IsNullOrWhiteSpace(featureName))
+            {
+                featureName = "Ch?c n?ng n�y";
+            }
+
+            MessageBox.Show(
+                $"{featureName} đang được phát triển, vui lòng quay lại sau.",
+                "QLTN",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
+
+        private void LoadDefaultContent()
+
+        {
+
+            AuthNavigationManager.LoadWinForm<MainDashboardForm>();
+
+        }
+
+
 
         private void ShowMessage(string message)
         {
@@ -227,7 +271,7 @@ namespace QLTN.Forms
                 Text = message,
                 Font = new Font("Segoe UI", 20, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
-                BackColor = Color.White
+                BackColor = Color.FromArgb(244, 246, 250)
             };
             mainPanel.Controls.Add(lbl);
         }
@@ -283,5 +327,35 @@ namespace QLTN.Forms
             contractMonitor.Dispose();
             HouseSelectionManager.Reset();
         }
+
+        private int GetSidebarItemWidth()
+        {
+            if (sidebarContent == null)
+            {
+                return sidebar?.Width ?? 200;
+            }
+
+            return Math.Max(180, sidebarContent.ClientSize.Width - sidebarContent.Padding.Horizontal);
+        }
+
+        private void UpdateSidebarItemWidths()
+        {
+            if (sidebarContent == null)
+            {
+                return;
+            }
+
+            int targetWidth = GetSidebarItemWidth();
+
+            foreach (Control control in sidebarContent.Controls)
+            {
+                if (control is Panel panel)
+                {
+                    panel.Width = targetWidth;
+                }
+            }
+        }
     }
 }
+
+

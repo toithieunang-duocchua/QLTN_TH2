@@ -121,7 +121,7 @@
             this.btnExportRooms.Name = "btnExportRooms";
             this.btnExportRooms.Size = new System.Drawing.Size(140, 50);
             this.btnExportRooms.TabIndex = 4;
-            this.btnExportRooms.Text = "📤 Xuat file";
+            this.btnExportRooms.Text = "Xuất file";
             this.btnExportRooms.UseVisualStyleBackColor = false;
             this.btnExportRooms.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnExportRooms.Click += new System.EventHandler(this.BtnExportRooms_Click);
@@ -138,7 +138,7 @@
             this.btnAddRoom.Name = "btnAddRoom";
             this.btnAddRoom.Size = new System.Drawing.Size(140, 50);
             this.btnAddRoom.TabIndex = 2;
-            this.btnAddRoom.Text = "+ Them phong";
+            this.btnAddRoom.Text = "+ Thêm phòng";
             this.btnAddRoom.UseVisualStyleBackColor = false;
             this.btnAddRoom.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnAddRoom.Click += new System.EventHandler(this.BtnAddRoom_Click);
@@ -156,7 +156,7 @@
             this.btnBack.Name = "btnBack";
             this.btnBack.Size = new System.Drawing.Size(140, 50);
             this.btnBack.TabIndex = 3;
-            this.btnBack.Text = "← Quay lai";
+            this.btnBack.Text = "← Quay lại";
             this.btnBack.UseVisualStyleBackColor = false;
             this.btnBack.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnBack.Click += new System.EventHandler(this.BtnBack_Click);
@@ -170,7 +170,7 @@
             this.Controls.Add(this.panelContent);
             this.Controls.Add(this.panelHeader);
             this.Name = "FormRoom";
-            this.Text = "Quan ly phong";
+            this.Text = "Quản lý phòng";
             this.panelContent.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.dataGridViewRooms)).EndInit();
             this.panelHeader.ResumeLayout(false);
@@ -191,3 +191,6 @@
         private System.Windows.Forms.Button btnBack;
     }
 }
+
+
+

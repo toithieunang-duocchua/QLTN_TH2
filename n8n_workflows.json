@@ -486,5 +486,163 @@
     "triggerCount": 0,
     "updatedAt": "2024-01-01T00:00:00.000Z",
     "versionId": ""
+  },
+  {
+    "name": "Plumeria Fingerprint Webhook",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "plumeria-fingerprint",
+          "responseMode": "onReceived",
+          "options": {}
+        },
+        "id": "fp-webhook",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1,
+        "position": [
+          240,
+          600
+        ],
+        "webhookId": "plumeria-fingerprint"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $input.item.json.body || $input.item.json;\nconst timestamp = new Date().toISOString();\n\nconst slotMap = {\n  \"Sáng (06:00–09:00)\": { start: \"06:00\", end: \"09:00\" },\n  \"Sáng muộn (09:00–12:00)\": { start: \"09:00\", end: \"12:00\" },\n  \"Trưa/Chiều sớm (12:00–15:00)\": { start: \"12:00\", end: \"15:00\" },\n  \"Chiều (15:00–18:00)\": { start: \"15:00\", end: \"18:00\" }\n};\n\nconst slot = slotMap[payload.slotLabel] || { start: payload.start || '', end: payload.end || '' };\n\nreturn [{\n  json: {\n    timestamp,\n    house: payload.house || 'Plumeria',\n    room: payload.room || '',\n    date: payload.date || '',\n    slotLabel: payload.slotLabel || '',\n    slotStart: slot.start,\n    slotEnd: slot.end,\n    fullName: payload.fullName || '',\n    email: payload.email || '',\n    phone: payload.phone || '',\n    note: payload.note || '',\n    status: payload.status || 'Pending'\n  }\n}];"
+        },
+        "id": "fp-code",
+        "name": "Normalize Payload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          600
+        ]
+      },
+      {
+        "parameters": {
+          "sheetId": "={{ $env.GOOGLE_SHEET_ID || '' }}",
+          "range": "QLTN_Fingerprint_Appointments!A:N",
+          "options": {
+            "valueInputMode": "USER_ENTERED"
+          }
+        },
+        "id": "fp-sheets",
+        "name": "Append to Sheet",
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.2,
+        "position": [
+          680,
+          520
+        ],
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "google-sheets-oauth",
+            "name": "Google Sheets OAuth2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "authentication": "oAuth2",
+          "fromEmail": "={{ $env.GMAIL_FROM_EMAIL || 'noreply@qltn.com' }}",
+          "toEmail": "={{ $json.email || $env.ADMIN_EMAIL || '' }}",
+          "subject": "Lịch lấy vân tay mới - {{ $json.room }}",
+          "emailType": "text",
+          "options": {},
+          "message": "=Phòng: {{$json.room}}\\nKhách: {{$json.fullName}}\\nNgày: {{$json.date}}\\nKhung giờ: {{$json.slotLabel}}\\nTrạng thái: {{$json.status}}"
+        },
+        "id": "fp-gmail",
+        "name": "Notify Admin",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2,
+        "position": [
+          680,
+          690
+        ],
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "gmail-oauth",
+            "name": "Gmail OAuth2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ { ok: true, synced: !!$json.room } }}",
+          "options": {}
+        },
+        "id": "fp-respond",
+        "name": "Respond",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          900,
+          600
+        ]
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Normalize Payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize Payload": {
+        "main": [
+          [
+            {
+              "node": "Append to Sheet",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Notify Admin",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append to Sheet": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Notify Admin": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "pinData": {},
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 0,
+    "updatedAt": "2025-11-10T00:00:00.000Z",
+    "versionId": ""
   }
 ]

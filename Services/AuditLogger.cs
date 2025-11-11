@@ -19,7 +19,10 @@ namespace QLTN.Services
             const string query = @"
 INSERT INTO loghoatdong (idNguoiDung, hoatDong, bangTacDong, chiTiet, thoiGian)
 VALUES (
-    (SELECT TOP 1 id FROM nguoidung WHERE soDienThoai = @Phone),
+    CASE 
+        WHEN @Phone IS NULL OR LTRIM(RTRIM(@Phone)) = '' THEN NULL
+        ELSE (SELECT TOP 1 id FROM nguoidung WHERE soDienThoai = @Phone)
+    END,
     @Action,
     'nguoidung',
     @Detail,
@@ -28,7 +31,7 @@ VALUES (
 
             SqlParameter[] parameters =
             {
-                new SqlParameter("@Phone", phone),
+                new SqlParameter("@Phone", string.IsNullOrWhiteSpace(phone) ? (object)DBNull.Value : phone),
                 new SqlParameter("@Action", success ? "Dang nhap thanh cong" : "Dang nhap that bai"),
                 new SqlParameter("@Detail", $"Phone: {phone}")
             };
@@ -71,7 +74,10 @@ VALUES (
             const string query = @"
 INSERT INTO loghoatdong (idNguoiDung, hoatDong, bangTacDong, idDoiTuong, chiTiet, thoiGian)
 VALUES (
-    (SELECT TOP 1 id FROM nguoidung WHERE soDienThoai = @Phone),
+    CASE 
+        WHEN @Phone IS NULL OR LTRIM(RTRIM(@Phone)) = '' THEN NULL
+        ELSE (SELECT TOP 1 id FROM nguoidung WHERE soDienThoai = @Phone)
+    END,
     @Action,
     @Table,
     @RecordId,
@@ -81,7 +87,7 @@ VALUES (
 
             SqlParameter[] parameters =
             {
-                new SqlParameter("@Phone", (object)(phone ?? string.Empty)),
+                new SqlParameter("@Phone", string.IsNullOrWhiteSpace(phone) ? (object)DBNull.Value : phone),
                 new SqlParameter("@Action", action),
                 new SqlParameter("@Table", tableName),
                 new SqlParameter("@RecordId", recordId.HasValue ? (object)recordId.Value : DBNull.Value),
@@ -96,15 +102,45 @@ VALUES (
             LogActivity("Tao nha", "cannha", houseId, $"HouseId={houseId}");
         }
 
+        public static void LogHouseUpdated(int houseId)
+        {
+            LogActivity("Cap nhat nha", "cannha", houseId, $"HouseId={houseId}");
+        }
+
         public static void LogRoomDeleted(int roomId, int? houseId = null)
         {
             string detail = houseId.HasValue ? $"RoomId={roomId};HouseId={houseId}" : $"RoomId={roomId}";
             LogActivity("Xoa phong", "phong", roomId, detail);
         }
 
+        public static void LogRoomCreated(int roomId, int houseId, string code)
+        {
+            LogActivity("Tao phong", "phong", roomId, $"RoomId={roomId};HouseId={houseId};Code={code}");
+        }
+
+        public static void LogRoomUpdated(int roomId, string code)
+        {
+            LogActivity("Cap nhat phong", "phong", roomId, $"RoomId={roomId};Code={code}");
+        }
+
         public static void LogContractTerminated(int contractId)
         {
             LogActivity("Ket thuc hop dong", "hopdong", contractId, $"ContractId={contractId}");
+        }
+
+        public static void LogPaymentRecord(string action, string detail)
+        {
+            LogActivity(action, "Payments", null, detail);
+        }
+
+        public static void LogLogout(string phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone))
+            {
+                return;
+            }
+
+            LogActivity("Dang xuat", "nguoidung", null, $"Phone={phone}", phone);
         }
 
         private static void TryExecute(string query, SqlParameter[] parameters)

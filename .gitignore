@@ -29,6 +29,8 @@ App.config
 # Log files
 *.log
 *.log.*
+# Task backup archives
+/Backups/
 
 # Temporary files
 *.tmp

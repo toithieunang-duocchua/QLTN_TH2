@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace QLTN.Models
 {
@@ -37,15 +38,75 @@ namespace QLTN.Models
     }
 
     /// <summary>
-    /// Model cho thông tin ngân hàng
+    /// Model cho thông tin ngân hàng (hỗ trợ cả API v1 và v2)
     /// </summary>
     public class BankInfo
     {
+        // Properties từ API v2
+        [Newtonsoft.Json.JsonProperty("id")]
+        public int? Id { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("name")]
+        public string Name { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("code")]
+        public string Code { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("bin")]
         public string Bin { get; set; }
-        public string DisplayName { get; set; }
-        public bool SupportsTransfer { get; set; }
-        public string BankId { get; set; }
-        public string BankName { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("shortName")]
+        public string ShortName { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("short_name")]
+        public string ShortNameAlt { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("logo")]
+        public string Logo { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("transferSupported")]
+        public int? TransferSupported { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("lookupSupported")]
+        public int? LookupSupported { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("support")]
+        public int? Support { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("isTransfer")]
+        public int? IsTransfer { get; set; }
+        
+        [Newtonsoft.Json.JsonProperty("swift_code")]
+        public string SwiftCode { get; set; }
+
+        // Properties tương thích với code cũ
+        public string DisplayName 
+        { 
+            get => ShortName ?? ShortNameAlt ?? Name ?? BankName ?? string.Empty;
+            set => ShortName = value;
+        }
+        
+        public bool SupportsTransfer 
+        { 
+            get => (TransferSupported ?? IsTransfer ?? 0) == 1;
+            set 
+            {
+                TransferSupported = value ? 1 : 0;
+                IsTransfer = value ? 1 : 0;
+            }
+        }
+        
+        public string BankId 
+        { 
+            get => Bin ?? Code ?? string.Empty;
+            set => Bin = value;
+        }
+        
+        public string BankName 
+        { 
+            get => Name ?? DisplayName ?? string.Empty;
+            set => Name = value;
+        }
     }
 
     /// <summary>

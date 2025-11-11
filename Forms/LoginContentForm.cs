@@ -24,7 +24,7 @@ namespace QLTN.Forms
         /// </summary>
         public static event Action<User> OnLoginSuccess;
         private const int ContentWidth = 320;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 720);
         private readonly UserService userService = new UserService();
 
         private Panel _mainPanel;
@@ -38,8 +38,11 @@ namespace QLTN.Forms
         private Button _loginButton;
         private LinkLabel _forgotPasswordLink;
         private LinkLabel _registerLink;
-        private Label _errorLabel;
-        private Label _capsLockWarning;
+        private Label _phoneErrorLabel;
+        private Label _passwordErrorLabel;
+        private Label _globalAlertLabel;
+        private string _globalErrorMessage = string.Empty;
+        private string _globalWarningMessage = string.Empty;
 
         public LoginContentForm()
         {
@@ -133,12 +136,16 @@ namespace QLTN.Forms
                 Name = "txtPhone",
                 Size = new Size(ContentWidth, 36),
                 Font = new Font("Segoe UI", 12),
-                MaxLength = 10
+                MaxLength = 11
             };
             StyleInputTextBox(_phoneTextBox);
             ApplyLightInputPalette(_phoneTextBox);
             _phoneTextBox.TextChanged += PhoneTextBox_TextChanged;
             _mainPanel.Controls.Add(_phoneTextBox);
+
+            _phoneErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            _phoneErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            _mainPanel.Controls.Add(_phoneErrorLabel);
 
             _passwordLabel = CreateCenteredLabel("Mật khẩu", _mainPanel.Width, 0);
             _mainPanel.Controls.Add(_passwordLabel);
@@ -155,7 +162,13 @@ namespace QLTN.Forms
             _passwordTextBox.TextChanged += (s, e) =>
             {
                 SetValidationState(_passwordTextBox, ValidationState.Neutral);
-                ClearErrorDisplay();
+                if (_passwordErrorLabel != null)
+                {
+                    _passwordErrorLabel.Visible = false;
+                    _passwordErrorLabel.Text = string.Empty;
+                    _passwordErrorLabel.Height = 0;
+                    ReflowLayout();
+                }
             };
             _passwordTextBox.KeyDown += PasswordTextBox_KeyDown;
             _passwordTextBox.KeyUp += PasswordTextBox_KeyUp;
@@ -163,18 +176,14 @@ namespace QLTN.Forms
             _passwordToggleButton.PasswordVisibilityChanged += PasswordToggleButton_PasswordVisibilityChanged;
             _mainPanel.Controls.Add(_passwordInputPanel);
 
-            // Caps Lock warning
-            _capsLockWarning = new Label
-            {
-                Text = "Cảnh báo: Caps Lock đang bật",
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                ForeColor = Color.FromArgb(255, 167, 38),
-                BackColor = Color.Transparent,
-                Size = new Size(ContentWidth, 20),
-                TextAlign = ContentAlignment.MiddleLeft,
-                Visible = false
-            };
-            _mainPanel.Controls.Add(_capsLockWarning);
+            _passwordErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            _passwordErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            _mainPanel.Controls.Add(_passwordErrorLabel);
+
+            _globalAlertLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleCenter);
+            _globalAlertLabel.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            _globalAlertLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            _mainPanel.Controls.Add(_globalAlertLabel);
 
             _loginButton = new Button
             {
@@ -197,18 +206,8 @@ namespace QLTN.Forms
             _registerLink.Click += (s, e) => ShowNextForm<FormRegister>();
             _mainPanel.Controls.Add(_registerLink);
 
-            _errorLabel = new Label
-            {
-                Name = "lblError",
-                Size = new Size(ContentWidth, 0),
-                Font = new Font("Segoe UI", 10),
-                ForeColor = Color.FromArgb(255, 107, 107),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Visible = false
-            };
-            _mainPanel.Controls.Add(_errorLabel);
-
             ReflowLayout();
+            UpdateCapsLockWarning();
 
             ActiveControl = _phoneTextBox;
         }
@@ -241,10 +240,10 @@ namespace QLTN.Forms
                 TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(link);
-            link.ForeColor = Color.White;
-            link.LinkColor = Color.FromArgb(200, 224, 255);
-            link.VisitedLinkColor = Color.FromArgb(200, 224, 255);
-            link.ActiveLinkColor = Color.FromArgb(230, 244, 255);
+            link.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.VisitedLinkColor = Color.FromArgb(240, 244, 255);
+            link.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
             return link;
         }
 
@@ -264,7 +263,15 @@ namespace QLTN.Forms
             }
 
             SetValidationState(_phoneTextBox, ValidationState.Neutral);
-            ClearErrorDisplay();
+            if (_phoneErrorLabel != null)
+            {
+                _phoneErrorLabel.Visible = false;
+                _phoneErrorLabel.Text = string.Empty;
+                _phoneErrorLabel.Height = 0;
+                ReflowLayout();
+            }
+
+            ClearGlobalError();
         }
 
         private void BtnLogin_Click(object sender, EventArgs e)
@@ -282,28 +289,35 @@ namespace QLTN.Forms
 
             if (string.IsNullOrWhiteSpace(phone))
             {
-                ShowError("Vui lòng nhập số điện thoại", _phoneTextBox);
+                ShowError("Vui lòng nhập số điện thoại", _phoneTextBox, _phoneErrorLabel);
                 _phoneTextBox.Focus();
                 return;
             }
 
-            if (phone.Length != 10)
+            if (!phone.StartsWith("0"))
             {
-                ShowError("Số điện thoại phải có 10 chữ số", _phoneTextBox);
+                ShowError("Số điện thoại phải bắt đầu bằng số 0", _phoneTextBox, _phoneErrorLabel);
                 _phoneTextBox.Focus();
                 return;
             }
 
-            if (!Regex.IsMatch(phone, @"^\d{10}$"))
+            if (phone.Length != 10 && phone.Length != 11)
             {
-                ShowError("Số điện thoại chỉ bao gồm chữ số", _phoneTextBox);
+                ShowError("Số điện thoại phải có 10 hoặc 11 chữ số", _phoneTextBox, _phoneErrorLabel);
+                _phoneTextBox.Focus();
+                return;
+            }
+
+            if (!Regex.IsMatch(phone, @"^0\d{9,10}$"))
+            {
+                ShowError("Số điện thoại không hợp lệ", _phoneTextBox, _phoneErrorLabel);
                 _phoneTextBox.Focus();
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(password))
             {
-                ShowError("Vui lòng nhập mật khẩu", _passwordTextBox);
+                ShowError("Vui lòng nhập mật khẩu", _passwordTextBox, _passwordErrorLabel);
                 _passwordTextBox.Focus();
                 return;
             }
@@ -330,56 +344,151 @@ namespace QLTN.Forms
                     }
                     else
                     {
-                        ShowError("Không thể lấy thông tin người dùng", _phoneTextBox, _passwordTextBox);
+                        SetValidationState(_phoneTextBox, ValidationState.Error);
+                        SetValidationState(_passwordTextBox, ValidationState.Error);
+                        ShowGlobalError("Không thể lấy thông tin người dùng");
                     }
                 }
                 else
                 {
-                    ShowError("Số điện thoại hoặc mật khẩu không chính xác", _phoneTextBox, _passwordTextBox);
+                    SetValidationState(_phoneTextBox, ValidationState.Error);
+                    SetValidationState(_passwordTextBox, ValidationState.Error);
+                    ShowGlobalError("Số điện thoại hoặc mật khẩu không chính xác");
                 }
             }
             catch (Exception ex)
             {
-                ShowError($"Lỗi xác thực: {ex.Message}", _phoneTextBox, _passwordTextBox);
+                SetValidationState(_phoneTextBox, ValidationState.Error);
+                SetValidationState(_passwordTextBox, ValidationState.Error);
+                ShowGlobalError($"Lỗi xác thực: {ex.Message}");
             }
         }
 
-        private void ShowError(string message, params TextBox[] inputs)
+        private void ShowError(string message, TextBox input, Label errorLabel)
         {
-            if (_errorLabel != null)
+            if (errorLabel != null)
             {
-                _errorLabel.Text = message;
-                _errorLabel.Visible = true;
-                _errorLabel.Height = MeasureLabelHeight(_errorLabel, message);
+                string wrappedMessage = WrapErrorMessage(message);
+                errorLabel.Text = wrappedMessage;
+                errorLabel.Visible = true;
+                errorLabel.Height = MeasureLabelHeight(errorLabel, wrappedMessage);
                 ReflowLayout();
             }
 
-            if (inputs == null)
-            {
-                return;
-            }
-
-            foreach (TextBox input in inputs)
+            if (input != null)
             {
                 SetValidationState(input, ValidationState.Error);
             }
         }
 
+        private void ShowGlobalError(string message)
+        {
+            _globalErrorMessage = message ?? string.Empty;
+            UpdateGlobalAlertLabel();
+        }
+
+        private void ClearGlobalError()
+        {
+            if (string.IsNullOrEmpty(_globalErrorMessage))
+            {
+                return;
+            }
+
+            _globalErrorMessage = string.Empty;
+            UpdateGlobalAlertLabel();
+        }
+
+        private void SetGlobalWarning(string message)
+        {
+            string normalized = message ?? string.Empty;
+            if (string.Equals(_globalWarningMessage, normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _globalWarningMessage = normalized;
+            UpdateGlobalAlertLabel();
+        }
+
+        private void UpdateGlobalAlertLabel()
+        {
+            if (_globalAlertLabel == null)
+            {
+                return;
+            }
+
+            string messageToShow = !string.IsNullOrWhiteSpace(_globalErrorMessage)
+                ? _globalErrorMessage
+                : _globalWarningMessage;
+
+            if (string.IsNullOrWhiteSpace(messageToShow))
+            {
+                if (_globalAlertLabel.Visible)
+                {
+                    _globalAlertLabel.Visible = false;
+                    _globalAlertLabel.Text = string.Empty;
+                    _globalAlertLabel.Height = 0;
+                    ReflowLayout();
+                }
+
+                return;
+            }
+
+            string wrapped = WrapErrorMessage(messageToShow);
+            _globalAlertLabel.Text = wrapped;
+            _globalAlertLabel.ForeColor = !string.IsNullOrWhiteSpace(_globalErrorMessage)
+                ? Color.FromArgb(255, 107, 107)
+                : Color.FromArgb(255, 167, 38);
+            _globalAlertLabel.Visible = true;
+            _globalAlertLabel.Height = MeasureLabelHeight(_globalAlertLabel, wrapped);
+            ReflowLayout();
+        }
+
+        private string WrapErrorMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return message;
+
+            // Nếu message quá dài, tách thành 2 dòng
+            if (message.Length > 40)
+            {
+                // Tìm vị trí tốt nhất để tách (khoảng giữa, ưu tiên dấu cách hoặc dấu phẩy)
+                int splitPos = message.Length / 2;
+                int bestPos = splitPos;
+
+                // Tìm dấu cách hoặc dấu phẩy gần vị trí giữa nhất
+                for (int i = splitPos - 5; i <= splitPos + 5 && i < message.Length; i++)
+                {
+                    if (i > 0 && (message[i] == ' ' || message[i] == ',' || message[i] == ':'))
+                    {
+                        bestPos = i + 1;
+                        break;
+                    }
+                }
+
+                return message.Substring(0, bestPos).Trim() + "\n" + message.Substring(bestPos).Trim();
+            }
+
+            return message;
+        }
+
         private void ClearErrorDisplay()
         {
-            if (_errorLabel == null)
+            if (_phoneErrorLabel != null)
             {
-                return;
+                _phoneErrorLabel.Visible = false;
+                _phoneErrorLabel.Text = string.Empty;
+                _phoneErrorLabel.Height = 0;
             }
 
-            if (!_errorLabel.Visible && string.IsNullOrEmpty(_errorLabel.Text))
+            if (_passwordErrorLabel != null)
             {
-                return;
+                _passwordErrorLabel.Visible = false;
+                _passwordErrorLabel.Text = string.Empty;
+                _passwordErrorLabel.Height = 0;
             }
 
-            _errorLabel.Visible = false;
-            _errorLabel.Text = string.Empty;
-            _errorLabel.Height = 0;
+            ClearGlobalError();
             ReflowLayout();
         }
 
@@ -393,11 +502,8 @@ namespace QLTN.Forms
             int panelTopPadding = _mainPanel.Padding.Top;
             const int titleSpacing = 36;
             const int labelToInputSpacing = 6;
-            const int sectionSpacing = 12;
             const int buttonSpacing = 16;
             const int linkSpacing = 10;
-            const int errorSpacingVisible = 16;
-            const int errorSpacingHidden = 10;
             int bottomPadding = _mainPanel.Padding.Bottom;
 
             int currentY = panelTopPadding;
@@ -424,7 +530,22 @@ namespace QLTN.Forms
             {
                 _phoneTextBox.Left = centerX;
                 _phoneTextBox.Top = currentY;
-                currentY = _phoneTextBox.Bottom + sectionSpacing;
+                currentY = _phoneTextBox.Bottom + 4;
+            }
+
+            if (_phoneErrorLabel != null)
+            {
+                _phoneErrorLabel.Left = centerX;
+                _phoneErrorLabel.Width = ContentWidth;
+                _phoneErrorLabel.Top = currentY;
+                if (_phoneErrorLabel.Visible && _phoneErrorLabel.Height > 0)
+                {
+                    currentY = _phoneErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
             }
 
             if (_passwordLabel != null)
@@ -443,14 +564,42 @@ namespace QLTN.Forms
                 currentY = _passwordInputPanel.Bottom + 4;
             }
 
-            if (_capsLockWarning != null && _capsLockWarning.Visible)
+            if (_passwordErrorLabel != null)
             {
-                _capsLockWarning.Left = centerX;
-                _capsLockWarning.Top = currentY;
-                currentY = _capsLockWarning.Bottom + 8;
+                _passwordErrorLabel.Left = centerX;
+                _passwordErrorLabel.Width = ContentWidth;
+                _passwordErrorLabel.Top = currentY;
+                if (_passwordErrorLabel.Visible && _passwordErrorLabel.Height > 0)
+                {
+                    currentY = _passwordErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
+            }
+
+            if (_globalAlertLabel != null)
+            {
+                _globalAlertLabel.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, ContentWidth);
+                _globalAlertLabel.Width = ContentWidth;
+                _globalAlertLabel.Top = currentY;
+
+                if (_globalAlertLabel.Visible && _globalAlertLabel.Height > 0)
+                {
+                    currentY = _globalAlertLabel.Bottom + 12;
+                }
+                else
+                {
+                    currentY += 4;
+                }
+            }
+            else
+            {
+                currentY += 4;
             }
             
-            currentY += buttonSpacing - 4;
+            currentY += buttonSpacing;
 
             if (_loginButton != null)
             {
@@ -471,21 +620,6 @@ namespace QLTN.Forms
                 _registerLink.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, _registerLink.Width);
                 _registerLink.Top = currentY;
                 currentY = _registerLink.Bottom + linkSpacing;
-            }
-
-            if (_errorLabel != null)
-            {
-                _errorLabel.Left = _mainPanel.Padding.Left + CenterContentX(availableWidth, ContentWidth);
-                _errorLabel.Width = ContentWidth;
-                _errorLabel.Top = currentY;
-                if (_errorLabel.Visible && _errorLabel.Height > 0)
-                {
-                    currentY = _errorLabel.Bottom + errorSpacingVisible;
-                }
-                else
-                {
-                    currentY += errorSpacingHidden;
-                }
             }
 
             currentY += bottomPadding;
@@ -561,15 +695,8 @@ namespace QLTN.Forms
 
         private void UpdateCapsLockWarning()
         {
-            if (_capsLockWarning != null)
-            {
-                bool capsLockOn = Control.IsKeyLocked(Keys.CapsLock);
-                if (_capsLockWarning.Visible != capsLockOn)
-                {
-                    _capsLockWarning.Visible = capsLockOn;
-                    ReflowLayout();
-                }
-            }
+            bool capsLockOn = Control.IsKeyLocked(Keys.CapsLock);
+            SetGlobalWarning(capsLockOn ? "Cảnh báo: Caps Lock đang bật" : string.Empty);
         }
 
         void IAuthView.PrepareForDisplay()
@@ -602,6 +729,7 @@ namespace QLTN.Forms
                 _phoneTextBox.Focus();
             }
 
+            UpdateCapsLockWarning();
             ReflowLayout();
         }
 

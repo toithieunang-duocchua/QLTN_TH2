@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Guna.UI2.WinForms;
 using QLTN.Database;
 using QLTN.Utilities;
+using QLTN.Services;
 
 namespace QLTN.Forms
 {
@@ -143,15 +144,23 @@ namespace QLTN.Forms
             };
             panel.Controls.Add(actions);
 
-            Guna2Button btnCreateRequest = CreatePrimaryButton("Tạo yêu cầu mới");
-            btnCreateRequest.Click += (_, __) => MessageBox.Show("Chức năng tạo yêu cầu sẽ được bổ sung sau khi hoàn tất mẫu.",
-                "Đang phát triển", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Guna2Button btnCreateRequest = CreatePrimaryButton("T?o y?u c?u m?i");
+
+            btnCreateRequest.Click += (_, __) => OpenCreateRequestDialog();
+
             actions.Controls.Add(btnCreateRequest);
 
-            Guna2Button btnOpenHistory = CreateSecondaryButton("Nhật ký xử lý");
-            btnOpenHistory.Click += (_, __) => MessageBox.Show("Trang nhật ký xử lý đang được xây dựng.", "Thông báo",
+
+
+            Guna2Button btnOpenHistory = CreateSecondaryButton("Nh?t k? x? l?");
+
+            btnOpenHistory.Click += (_, __) => MessageBox.Show("Trang nh?t k? x? l? ?ang ???c x?y d?ng.", "Th?ng b?o",
+
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
+
             actions.Controls.Add(btnOpenHistory);
+
+
 
             return panel;
         }
@@ -712,6 +721,18 @@ ORDER BY y.ngayTao DESC";
 
             string sanitized = input.Replace("\"", "\"\"");
             return $"\"{sanitized}\"";
+        }
+
+        private void OpenCreateRequestDialog()
+        {
+            using (FormCreateMaintenanceRequest form = new FormCreateMaintenanceRequest())
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    LoadMaintenanceRequests();
+                    ApplyFiltersAndBind();
+                }
+            }
         }
 
         private void InitializeComponent()

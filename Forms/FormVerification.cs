@@ -12,7 +12,7 @@ namespace QLTN.Forms
     public partial class FormVerification : ThemedForm
     {
         private const int ContentWidth = 320;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 720);
         private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
         private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
         private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
@@ -146,7 +146,7 @@ namespace QLTN.Forms
                 }
 
                 int horizontalPadding = Math.Max((mainPanel.ClientSize.Width - ContentWidth) / 2, 0);
-                contentFlow.Padding = new Padding(horizontalPadding, 24, horizontalPadding, 18);
+                contentFlow.Padding = new Padding(horizontalPadding, 28, horizontalPadding, 24);
             }
 
             mainPanel.SizeChanged += (_, __) => UpdateContentPadding();
@@ -165,7 +165,7 @@ namespace QLTN.Forms
                     ForeColor = Color.FromArgb(240, 244, 255),
                     Size = new Size(ContentWidth, 42),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 10)
+                    Margin = new Padding(0, 0, 0, 12)
                 };
                 contentFlow.Controls.Add(_titleLabel);
 
@@ -177,7 +177,7 @@ namespace QLTN.Forms
                     AutoSize = true,
                     MaximumSize = new Size(ContentWidth, 0),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 8)
+                    Margin = new Padding(0, 0, 0, 10)
                 };
                 contentFlow.Controls.Add(_instructionLabel);
 
@@ -188,7 +188,7 @@ namespace QLTN.Forms
                     ForeColor = Color.FromArgb(255, 107, 107),
                     Size = new Size(ContentWidth, 20),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 12)
+                    Margin = new Padding(0, 0, 0, 14)
                 };
                 contentFlow.Controls.Add(_noteLabel);
 
@@ -199,7 +199,7 @@ namespace QLTN.Forms
                     ForeColor = Color.FromArgb(37, 99, 235),
                     Size = new Size(ContentWidth, 50),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 16)
+                    Margin = new Padding(0, 0, 0, 18)
                 };
                 contentFlow.Controls.Add(_countdownLabel);
 
@@ -215,7 +215,7 @@ namespace QLTN.Forms
                     ForeColor = Color.White,
                     Size = new Size(ContentWidth, 20),
                     TextAlign = ContentAlignment.MiddleLeft,
-                    Margin = new Padding(0, 0, 0, 6)
+                    Margin = new Padding(0, 0, 0, 8)
                 };
                 contentFlow.Controls.Add(_codeLabel);
 
@@ -226,7 +226,7 @@ namespace QLTN.Forms
                     Font = new Font("Segoe UI", 14, FontStyle.Bold),
                     MaxLength = 6,
                     TextAlign = HorizontalAlignment.Center,
-                    Margin = new Padding(0, 0, 0, 20)
+                    Margin = new Padding(0, 0, 0, 18)
                 };
                 StyleInputTextBox(_codeTextBox);
                 ApplyLightInputPalette(_codeTextBox);
@@ -240,7 +240,7 @@ namespace QLTN.Forms
                     Size = new Size(ContentWidth, 42),
                     Font = new Font("Segoe UI", 12, FontStyle.Bold),
                     Padding = new Padding(0, 2, 0, 2),
-                    Margin = new Padding(0, 0, 0, 12)
+                    Margin = new Padding(0, 0, 0, 10)
                 };
                 StylePrimaryButton(_verifyButton);
                 _verifyButton.Click += BtnVerify_Click;
@@ -256,7 +256,7 @@ namespace QLTN.Forms
                     Size = new Size(ContentWidth, 20),
                     TextAlign = ContentAlignment.MiddleCenter,
                     Visible = false,
-                    Margin = new Padding(0, 0, 0, 6)
+                    Margin = new Padding(0, 0, 0, 8)
                 };
                 contentFlow.Controls.Add(_rateLimitLabel);
 
@@ -267,13 +267,13 @@ namespace QLTN.Forms
                     AutoSize = false,
                     Size = new Size(ContentWidth, 20),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 8)
+                    Margin = new Padding(0, 0, 0, 10)
                 };
                 StyleMutedLink(_resendLink);
-                _resendLink.ForeColor = Color.White;
-                _resendLink.LinkColor = Color.FromArgb(200, 224, 255);
-                _resendLink.ActiveLinkColor = Color.FromArgb(230, 244, 255);
-                _resendLink.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+                _resendLink.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+                _resendLink.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+                _resendLink.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
+                _resendLink.VisitedLinkColor = Color.FromArgb(240, 244, 255);
                 _resendLink.Click += ResendLink_Click;
                 contentFlow.Controls.Add(_resendLink);
 
@@ -284,13 +284,13 @@ namespace QLTN.Forms
                     AutoSize = false,
                     Size = new Size(ContentWidth, 20),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Margin = new Padding(0, 0, 0, 8)
+                    Margin = new Padding(0, 0, 0, 0)
                 };
                 StyleMutedLink(_backLink);
-                _backLink.ForeColor = Color.White;
-                _backLink.LinkColor = Color.FromArgb(200, 224, 255);
-                _backLink.ActiveLinkColor = Color.FromArgb(230, 244, 255);
-                _backLink.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+                _backLink.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+                _backLink.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+                _backLink.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
+                _backLink.VisitedLinkColor = Color.FromArgb(240, 244, 255);
                 _backLink.Click += (s, e) => ShowNextForm<LoginContentForm>();
                 contentFlow.Controls.Add(_backLink);
 
@@ -520,8 +520,13 @@ namespace QLTN.Forms
                 _countdownTimer?.Stop();
                 _countdownLabel.Text = "0:00";
                 _countdownLabel.ForeColor = Color.FromArgb(220, 38, 38);
+                _noteLabel.Text = "Mã xác minh đã hết thời gian!\nVui lòng gửi lại mã mới.";
+                _noteLabel.ForeColor = Color.FromArgb(220, 38, 38);
                 ShowError("Mã xác minh đã hết hạn.\nVui lòng gửi lại mã mới.", _codeTextBox);
-                _verifyButton.Enabled = false;
+                if (_verifyButton != null)
+                {
+                    _verifyButton.Enabled = false;
+                }
                 return;
             }
 

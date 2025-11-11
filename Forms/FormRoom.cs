@@ -54,14 +54,23 @@ namespace QLTN.Forms
             dataGridViewRooms.AllowUserToResizeColumns = false;
             dataGridViewRooms.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
 
+            // Tính toán width để giãn đều các cột
+            int totalWidth = dataGridViewRooms.Width - SystemInformation.VerticalScrollBarWidth - 2;
+            int colCodeWidth = (int)(totalWidth * 0.18); // 18%
+            int colFloorWidth = (int)(totalWidth * 0.12); // 12%
+            int colAreaWidth = (int)(totalWidth * 0.15); // 15%
+            int colRentWidth = (int)(totalWidth * 0.20); // 20%
+            int colStatusWidth = (int)(totalWidth * 0.18); // 18%
+            int colActionWidth = totalWidth - colCodeWidth - colFloorWidth - colAreaWidth - colRentWidth - colStatusWidth; // Phần còn lại
+
             dataGridViewRooms.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colCode",
                 HeaderText = "Mã phòng",
                 DataPropertyName = nameof(Room.Code),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 150,
-                MinimumWidth = 150,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 18F,
+                MinimumWidth = 120,
                 Resizable = DataGridViewTriState.False
             });
 
@@ -70,9 +79,9 @@ namespace QLTN.Forms
                 Name = "colFloor",
                 HeaderText = "Tầng",
                 DataPropertyName = nameof(Room.Floor),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 100,
-                MinimumWidth = 100,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 12F,
+                MinimumWidth = 80,
                 Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
             });
@@ -82,9 +91,9 @@ namespace QLTN.Forms
                 Name = "colArea",
                 HeaderText = "Diện tích (m²)",
                 DataPropertyName = nameof(Room.Area),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 140,
-                MinimumWidth = 140,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 15F,
+                MinimumWidth = 120,
                 Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##" }
             });
@@ -94,9 +103,9 @@ namespace QLTN.Forms
                 Name = "colRent",
                 HeaderText = "Giá thuê (VNĐ)",
                 DataPropertyName = nameof(Room.RentPrice),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 180,
-                MinimumWidth = 180,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 20F,
+                MinimumWidth = 150,
                 Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle
                 {
@@ -110,9 +119,9 @@ namespace QLTN.Forms
                 Name = "colStatus",
                 HeaderText = "Trạng thái",
                 DataPropertyName = nameof(Room.Status),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 150,
-                MinimumWidth = 150,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 18F,
+                MinimumWidth = 120,
                 Resizable = DataGridViewTriState.False
             });
 
@@ -122,9 +131,9 @@ namespace QLTN.Forms
                 HeaderText = "Thao tác",
                 Text = "Xem chi tiết",
                 UseColumnTextForButtonValue = true,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 140,
-                MinimumWidth = 140,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 17F,
+                MinimumWidth = 120,
                 Resizable = DataGridViewTriState.False
             };
             dataGridViewRooms.Columns.Add(actionColumn);

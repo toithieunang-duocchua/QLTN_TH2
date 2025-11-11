@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data.SqlClient;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using QLTN.Controls;
 using QLTN.Database;
@@ -10,15 +11,28 @@ namespace QLTN.Forms
 {
     public partial class FormResetPassword : ThemedForm, IAuthView
     {
+        private static readonly Color ContentGradientTop = Color.FromArgb(26, 32, 74);
+        private static readonly Color ContentGradientBottom = Color.FromArgb(17, 21, 54);
+        private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
+        private static readonly Color AccentGlowSecondary = Color.FromArgb(95, 56, 189, 248);
+        private static readonly Color PanelFillTop = Color.FromArgb(210, 30, 41, 92);
+        private static readonly Color PanelFillBottom = Color.FromArgb(190, 18, 24, 61);
+        private static readonly Color PanelBorderColor = Color.FromArgb(140, 180, 198, 255);
+
         private const int ContentWidth = 320;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 720);
         private readonly string userEmail;
         private Panel _mainPanel;
         private Label _titleLabel;
+        private Label _instructionLabel;
         private Label _newPasswordLabel;
         private Label _confirmPasswordLabel;
+        private Panel _newPasswordInputPanel;
         private StyledTextBox _newPasswordTextBox;
+        private PasswordToggleButton _newPasswordToggle;
+        private Panel _confirmPasswordInputPanel;
         private StyledTextBox _confirmPasswordTextBox;
+        private PasswordToggleButton _confirmPasswordToggle;
         private Label _strengthLabel;
         private Label _errorLabel;
         private Button _completeButton;
@@ -41,6 +55,9 @@ namespace QLTN.Forms
             }
         }
 
+        protected override Color BackgroundGradientTopColor => ContentGradientTop;
+        protected override Color BackgroundGradientBottomColor => ContentGradientBottom;
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             // Khi design mode, không vẽ nền đen từ ThemedForm
@@ -51,6 +68,7 @@ namespace QLTN.Forms
             }
             
             base.OnPaintBackground(e);
+            DrawAccentGlows(e.Graphics);
         }
 
         private bool _isSetup = false;
@@ -89,39 +107,57 @@ namespace QLTN.Forms
                 MaximizeBox = true;
             }
 
-            FlowLayoutPanel contentFlow = CreateCenteredContentPanel(ContentWidth + 60, out _mainPanel, new Padding(30, 28, 30, 24), heightRatio: 0.9, verticalOffset: 0);
+            _mainPanel = CreateAuthFrostedPanel(new Size(420, 500), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
+            _mainPanel.Anchor = AnchorStyles.None;
+            _mainPanel.MinimumSize = new Size(420, 0);
+            _mainPanel.MaximumSize = new Size(420, int.MaxValue);
+            _mainPanel.Padding = new Padding(36, 32, 36, 32);
+            Controls.Add(_mainPanel);
+            AttachCentering(_mainPanel);
 
             _titleLabel = new Label
             {
                 Name = "lblTitle",
                 Text = "Đặt lại mật khẩu",
                 Font = new Font("Segoe UI", 26, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 41, 59),
-                Size = new Size(ContentWidth, 48),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Margin = new Padding(0, 0, 0, 18)
+                ForeColor = Color.FromArgb(240, 244, 255),
+                Size = new Size(_mainPanel.Width, 50),
+                TextAlign = ContentAlignment.MiddleCenter
             };
-            contentFlow.Controls.Add(_titleLabel);
+            _mainPanel.Controls.Add(_titleLabel);
 
-            Label instructionLabel = new Label
+            _instructionLabel = new Label
             {
                 Text = $"Nhập mật khẩu mới cho tài khoản\n{userEmail}",
                 Font = new Font("Segoe UI", 11),
-                ForeColor = SecondaryTextColor,
-                AutoSize = true,
+                ForeColor = Color.White,
+                Size = new Size(ContentWidth, 0),
                 MaximumSize = new Size(ContentWidth, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Margin = new Padding(0, 0, 0, 16)
+                TextAlign = ContentAlignment.MiddleCenter
             };
-            contentFlow.Controls.Add(instructionLabel);
+            _mainPanel.Controls.Add(_instructionLabel);
 
-            _newPasswordLabel = CreateFieldLabel("Mật khẩu mới");
-            contentFlow.Controls.Add(_newPasswordLabel);
+            _newPasswordLabel = CreateCenteredLabel("Mật khẩu mới", _mainPanel.Width, 0);
+            _mainPanel.Controls.Add(_newPasswordLabel);
 
             _newPasswordTextBox = CreatePasswordTextBox("txtNewPassword");
             _newPasswordTextBox.TextChanged += PasswordTextBox_TextChanged;
             _newPasswordTextBox.TextChanged += PasswordFields_TextChanged;
-            contentFlow.Controls.Add(_newPasswordTextBox);
+            _newPasswordInputPanel = CreatePasswordInputContainer(_newPasswordTextBox, ContentWidth, out _newPasswordToggle);
+            _newPasswordToggle.SetPasswordVisible(false);
+            _newPasswordToggle.PasswordVisibilityChanged += (s, visible) =>
+            {
+                if (_newPasswordTextBox != null)
+                {
+                    bool wasFocused = _newPasswordTextBox.Focused;
+                    _newPasswordTextBox.UseSystemPasswordChar = !visible;
+                    if (wasFocused)
+                    {
+                        _newPasswordTextBox.SelectionStart = _newPasswordTextBox.TextLength;
+                    }
+                }
+            };
+            _mainPanel.Controls.Add(_newPasswordInputPanel);
 
             _strengthLabel = new Label
             {
@@ -129,18 +165,31 @@ namespace QLTN.Forms
                 AutoSize = true,
                 MaximumSize = new Size(ContentWidth, 0),
                 Font = new Font("Segoe UI", 9),
-                ForeColor = SecondaryTextColor,
-                Visible = false,
-                Margin = new Padding(0, 6, 0, 12)
+                ForeColor = Color.FromArgb(228, 236, 255),
+                Visible = false
             };
-            contentFlow.Controls.Add(_strengthLabel);
+            _mainPanel.Controls.Add(_strengthLabel);
 
-            _confirmPasswordLabel = CreateFieldLabel("Xác nhận mật khẩu mới");
-            contentFlow.Controls.Add(_confirmPasswordLabel);
+            _confirmPasswordLabel = CreateCenteredLabel("Xác nhận mật khẩu mới", _mainPanel.Width, 0);
+            _mainPanel.Controls.Add(_confirmPasswordLabel);
 
             _confirmPasswordTextBox = CreatePasswordTextBox("txtConfirmPassword");
             _confirmPasswordTextBox.TextChanged += PasswordFields_TextChanged;
-            contentFlow.Controls.Add(_confirmPasswordTextBox);
+            _confirmPasswordInputPanel = CreatePasswordInputContainer(_confirmPasswordTextBox, ContentWidth, out _confirmPasswordToggle);
+            _confirmPasswordToggle.SetPasswordVisible(false);
+            _confirmPasswordToggle.PasswordVisibilityChanged += (s, visible) =>
+            {
+                if (_confirmPasswordTextBox != null)
+                {
+                    bool wasFocused = _confirmPasswordTextBox.Focused;
+                    _confirmPasswordTextBox.UseSystemPasswordChar = !visible;
+                    if (wasFocused)
+                    {
+                        _confirmPasswordTextBox.SelectionStart = _confirmPasswordTextBox.TextLength;
+                    }
+                }
+            };
+            _mainPanel.Controls.Add(_confirmPasswordInputPanel);
 
             _errorLabel = new Label
             {
@@ -150,59 +199,181 @@ namespace QLTN.Forms
                 Font = new Font("Segoe UI", 10),
                 ForeColor = Color.FromArgb(255, 107, 107),
                 TextAlign = ContentAlignment.MiddleCenter,
-                Visible = false,
-                Margin = new Padding(0, 12, 0, 0)
+                Visible = false
             };
-            contentFlow.Controls.Add(_errorLabel);
+            _mainPanel.Controls.Add(_errorLabel);
 
             _completeButton = new Button
             {
                 Name = "btnComplete",
                 Text = "Hoàn tất",
                 Size = new Size(ContentWidth, 44),
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                Padding = new Padding(0, 2, 0, 2),
-                Margin = new Padding(0, 18, 0, 12)
+                Font = new Font("Segoe UI", 13, FontStyle.Bold),
+                Padding = new Padding(0, 2, 0, 2)
             };
             StylePrimaryButton(_completeButton);
             _completeButton.Click += BtnComplete_Click;
-            contentFlow.Controls.Add(_completeButton);
+            _mainPanel.Controls.Add(_completeButton);
             AcceptButton = _completeButton;
 
-            _backLink = CreateAuthLink("Quay lại đăng nhập");
+            _backLink = CreateLinkLabel("Quay lại đăng nhập", 0, _mainPanel.Width);
             _backLink.Click += (s, e) => ShowNextForm<LoginContentForm>();
-            contentFlow.Controls.Add(_backLink);
+            _mainPanel.Controls.Add(_backLink);
+
+            ReflowLayout();
 
             ActiveControl = _newPasswordTextBox;
         }
 
-        private Label CreateFieldLabel(string text)
+        private void ReflowLayout()
         {
+            if (_mainPanel == null)
+            {
+                return;
+            }
+
+            int panelTopPadding = _mainPanel.Padding.Top;
+            const int titleSpacing = 36;
+            const int labelToInputSpacing = 6;
+            const int sectionSpacing = 12;
+            const int linkSpacing = 10;
+            int bottomPadding = _mainPanel.Padding.Bottom;
+
+            int currentY = panelTopPadding;
+            int availableWidth = Math.Max(_mainPanel.Width - _mainPanel.Padding.Horizontal, ContentWidth);
+            int centerX = _mainPanel.Padding.Left + CenterContentX(availableWidth, ContentWidth);
+
+            if (_titleLabel != null)
+            {
+                _titleLabel.Left = _mainPanel.Padding.Left;
+                _titleLabel.Width = _mainPanel.Width - _mainPanel.Padding.Horizontal;
+                _titleLabel.Top = currentY;
+                currentY += _titleLabel.Height + titleSpacing;
+            }
+
+            if (_instructionLabel != null)
+            {
+                _instructionLabel.Left = centerX;
+                _instructionLabel.Width = ContentWidth;
+                _instructionLabel.Top = currentY;
+                _instructionLabel.Height = MeasureLabelHeight(_instructionLabel, _instructionLabel.Text);
+                currentY = _instructionLabel.Bottom + sectionSpacing;
+            }
+
+            if (_newPasswordLabel != null)
+            {
+                _newPasswordLabel.Left = centerX;
+                _newPasswordLabel.Width = ContentWidth;
+                _newPasswordLabel.Top = currentY;
+                currentY = _newPasswordLabel.Bottom + labelToInputSpacing;
+            }
+
+            if (_newPasswordInputPanel != null)
+            {
+                _newPasswordInputPanel.Left = centerX;
+                _newPasswordInputPanel.Top = currentY;
+                _newPasswordInputPanel.Width = ContentWidth;
+                currentY = _newPasswordInputPanel.Bottom + 4;
+            }
+
+            if (_strengthLabel != null)
+            {
+                _strengthLabel.Left = centerX;
+                _strengthLabel.MaximumSize = new Size(ContentWidth, 0);
+                _strengthLabel.Top = currentY;
+                if (_strengthLabel.Visible && _strengthLabel.Height > 0)
+                {
+                    currentY = _strengthLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
+            }
+
+            if (_confirmPasswordLabel != null)
+            {
+                _confirmPasswordLabel.Left = centerX;
+                _confirmPasswordLabel.Width = ContentWidth;
+                _confirmPasswordLabel.Top = currentY;
+                currentY = _confirmPasswordLabel.Bottom + labelToInputSpacing;
+            }
+
+            if (_confirmPasswordInputPanel != null)
+            {
+                _confirmPasswordInputPanel.Left = centerX;
+                _confirmPasswordInputPanel.Top = currentY;
+                _confirmPasswordInputPanel.Width = ContentWidth;
+                currentY = _confirmPasswordInputPanel.Bottom + sectionSpacing;
+            }
+
+            if (_errorLabel != null)
+            {
+                _errorLabel.Left = centerX;
+                _errorLabel.Width = ContentWidth;
+                _errorLabel.Top = currentY;
+                if (_errorLabel.Visible && _errorLabel.Height > 0)
+                {
+                    currentY = _errorLabel.Bottom + sectionSpacing;
+                }
+                else
+                {
+                    currentY += 4;
+                }
+            }
+
+            if (_completeButton != null)
+            {
+                _completeButton.Left = centerX;
+                _completeButton.Top = currentY;
+                currentY = _completeButton.Bottom + linkSpacing;
+            }
+
+            if (_backLink != null)
+            {
+                _backLink.Left = centerX;
+                _backLink.Top = currentY;
+                currentY = _backLink.Bottom + linkSpacing;
+            }
+
+            currentY += bottomPadding;
+
+            _mainPanel.Height = Math.Max(currentY, _mainPanel.MinimumSize.Height);
+            CenterControl(_mainPanel);
+        }
+
+        private Label CreateCenteredLabel(string text, int parentWidth, int y)
+        {
+            int width = Math.Min(ContentWidth, parentWidth);
+            int left = CenterContentX(parentWidth, width);
             return new Label
             {
                 Text = text,
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                ForeColor = SecondaryTextColor,
-                AutoSize = false,
-                Size = new Size(ContentWidth, 20),
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = new Padding(0, 4, 0, 6)
+                ForeColor = Color.White,
+                Size = new Size(width, 20),
+                Location = new Point(left, y),
+                TextAlign = ContentAlignment.MiddleLeft
             };
         }
 
-        private LinkLabel CreateAuthLink(string text)
+        private LinkLabel CreateLinkLabel(string text, int y, int parentWidth)
         {
+            int width = Math.Min(ContentWidth, parentWidth);
             LinkLabel link = new LinkLabel
             {
                 Text = text,
                 Font = new Font("Segoe UI", 10),
                 AutoSize = false,
-                Size = new Size(ContentWidth, 20),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Margin = new Padding(0, 6, 0, 0)
+                Size = new Size(width, 20),
+                Location = new Point(CenterContentX(parentWidth, width), y),
+                TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(link);
-            // Keep default link color for light background
+            link.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
+            link.VisitedLinkColor = Color.FromArgb(240, 244, 255);
             return link;
         }
 
@@ -438,6 +609,60 @@ namespace QLTN.Forms
             }
 
             // layout handled by flow panel
+        }
+
+        private void DrawAccentGlows(Graphics graphics)
+        {
+            if (graphics == null)
+            {
+                return;
+            }
+
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            SmoothingMode original = graphics.SmoothingMode;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            RectangleF topGlow = new RectangleF(
+                -0.25f * width,
+                -0.35f * height,
+                width * 0.8f,
+                height * 1.0f);
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddEllipse(topGlow);
+                using (PathGradientBrush brush = new PathGradientBrush(path))
+                {
+                    brush.CenterColor = AccentGlowPrimary;
+                    brush.SurroundColors = new[] { Color.FromArgb(0, AccentGlowPrimary) };
+                    graphics.FillPath(brush, path);
+                }
+            }
+
+            RectangleF bottomGlow = new RectangleF(
+                width * 0.35f,
+                height * 0.35f,
+                width * 0.9f,
+                height * 0.95f);
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddEllipse(bottomGlow);
+                using (PathGradientBrush brush = new PathGradientBrush(path))
+                {
+                    brush.CenterColor = AccentGlowSecondary;
+                    brush.SurroundColors = new[] { Color.FromArgb(0, AccentGlowSecondary) };
+                    graphics.FillPath(brush, path);
+                }
+            }
+
+            graphics.SmoothingMode = original;
         }
 
     }

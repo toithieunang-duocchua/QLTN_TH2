@@ -272,5 +272,122 @@ ORDER BY hd.ngayBatDau DESC, hd.id DESC;";
             int affected = DatabaseConnection.Instance.ExecuteNonQuery(sql, parameters);
             return affected > 0;
         }
+
+        /// <summary>
+        /// Lấy chi tiết hợp đồng theo ID, bao gồm thông tin người thuê, phòng, và người cho thuê.
+        /// </summary>
+        public ContractDetail GetContractById(int contractId)
+        {
+            const string query = @"
+SELECT
+    hd.id,
+    hd.soHopDong,
+    hd.ngayBatDau,
+    hd.ngayKetThuc,
+    hd.tienCoc,
+    hd.ghiChu,
+    hd.trangThai,
+    hd.idPhong,
+    hd.idNguoiDaiDien,
+    ISNULL(nt.hoTen, '') AS tenantName,
+    ISNULL(nt.soCCCD, '') AS tenantCCCD,
+    ISNULL(p.maPhong, '') AS roomCode,
+    ISNULL(p.giaThue, 0) AS roomRent,
+    ISNULL(c.tenNha, '') AS houseName,
+    ISNULL(c.maNha, '') AS houseCode
+FROM hopdong AS hd
+LEFT JOIN nguoithue AS nt ON nt.id = hd.idNguoiDaiDien
+LEFT JOIN phong AS p ON p.id = hd.idPhong
+LEFT JOIN cannha AS c ON c.id = p.idCanNha
+WHERE hd.id = @Id";
+
+            SqlParameter[] parameters = { new SqlParameter("@Id", contractId) };
+            DataTable table = DatabaseConnection.Instance.ExecuteQuery(query, parameters);
+
+            if (table.Rows.Count == 0)
+            {
+                return null;
+            }
+
+            DataRow row = table.Rows[0];
+            return new ContractDetail
+            {
+                Id = row.Field<int>("id"),
+                ContractCode = row.Field<string>("soHopDong") ?? string.Empty,
+                StartDate = row.Field<DateTime>("ngayBatDau"),
+                EndDate = row.Field<DateTime>("ngayKetThuc"),
+                Deposit = row.Field<decimal>("tienCoc"),
+                Notes = row.Field<string>("ghiChu") ?? string.Empty,
+                Status = row.Field<string>("trangThai") ?? string.Empty,
+                RoomId = row.Field<int>("idPhong"),
+                TenantId = row.Field<int>("idNguoiDaiDien"),
+                TenantName = row.Field<string>("tenantName") ?? string.Empty,
+                TenantCCCD = row.Field<string>("tenantCCCD") ?? string.Empty,
+                RoomCode = row.Field<string>("roomCode") ?? string.Empty,
+                RoomRent = row.Field<decimal>("roomRent"),
+                HouseName = row.Field<string>("houseName") ?? string.Empty,
+                HouseCode = row.Field<string>("houseCode") ?? string.Empty
+            };
+        }
+
+        /// <summary>
+        /// Cập nhật thông tin hợp đồng.
+        /// </summary>
+        public bool UpdateContract(int contractId, DateTime startDate, DateTime endDate, decimal deposit, string notes, int? roomId = null)
+        {
+            string query = @"
+UPDATE hopdong
+SET ngayBatDau = @StartDate,
+    ngayKetThuc = @EndDate,
+    tienCoc = @Deposit,
+    ghiChu = @Notes,
+    ngayCapNhat = GETDATE";
+
+            if (roomId.HasValue)
+            {
+                query += ",\n    idPhong = @RoomId";
+            }
+
+            query += "\nWHERE id = @Id";
+
+            List<SqlParameter> parameters = new List<SqlParameter>
+            {
+                new SqlParameter("@StartDate", startDate),
+                new SqlParameter("@EndDate", endDate),
+                new SqlParameter("@Deposit", deposit),
+                new SqlParameter("@Notes", string.IsNullOrWhiteSpace(notes) ? (object)DBNull.Value : notes),
+                new SqlParameter("@Id", contractId)
+            };
+
+            if (roomId.HasValue)
+            {
+                parameters.Add(new SqlParameter("@RoomId", roomId.Value));
+            }
+
+            int affected = DatabaseConnection.Instance.ExecuteNonQuery(query, parameters.ToArray());
+            return affected > 0;
+        }
+
+        /// <summary>
+        /// Chi tiết hợp đồng để hiển thị và chỉnh sửa.
+        /// </summary>
+        public sealed class ContractDetail
+        {
+            public int Id { get; set; }
+            public string ContractCode { get; set; }
+            public DateTime StartDate { get; set; }
+            public DateTime EndDate { get; set; }
+            public decimal Deposit { get; set; }
+            public string Notes { get; set; }
+            public string Status { get; set; }
+            public int RoomId { get; set; }
+            public int TenantId { get; set; }
+            public string TenantName { get; set; }
+            public string TenantCCCD { get; set; }
+            public string RoomCode { get; set; }
+            public decimal RoomRent { get; set; }
+            public string HouseName { get; set; }
+            public string HouseCode { get; set; }
+        }
     }
 }

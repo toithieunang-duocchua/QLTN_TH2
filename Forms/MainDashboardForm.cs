@@ -337,18 +337,28 @@ namespace QLTN.Forms
             };
             paymentsGrid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             paymentsGrid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(71, 85, 105);
+            paymentsGrid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            paymentsGrid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             paymentsGrid.EnableHeadersVisualStyles = false;
             paymentsGrid.RowHeadersVisible = false;
-            paymentsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            paymentsGrid.DefaultCellStyle.Font = new Font("Segoe UI", 10F);
+            paymentsGrid.DefaultCellStyle.ForeColor = Color.FromArgb(31, 41, 55);
             paymentsGrid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(226, 232, 240);
             paymentsGrid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(30, 41, 59);
+            paymentsGrid.DefaultCellStyle.Padding = new Padding(8, 10, 8, 10);
+            paymentsGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            paymentsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            paymentsGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
+            paymentsGrid.AllowUserToResizeColumns = false;
             paymentsGrid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            paymentsGrid.Columns.Add(CreateTextColumn("colPeriod", "Tháng", nameof(PaymentRow.PeriodDisplay), 80));
-            paymentsGrid.Columns.Add(CreateTextColumn("colRoom", "Phòng", nameof(PaymentRow.RoomId), 80));
-            paymentsGrid.Columns.Add(CreateTextColumn("colTenant", "Người thuê", nameof(PaymentRow.TenantName), 140));
-            paymentsGrid.Columns.Add(CreateTextColumn("colAmount", "Số tiền", nameof(PaymentRow.AmountDisplay), 110));
-            paymentsGrid.Columns.Add(CreateTextColumn("colDueDate", "Hạn thanh toán", nameof(PaymentRow.DueDateDisplay), 130));
-            paymentsGrid.Columns.Add(CreateTextColumn("colStatus", "Trạng thái", nameof(PaymentRow.StatusDisplay), 120));
+            
+            // Cột cố định
+            paymentsGrid.Columns.Add(CreateTextColumn("colPeriod", "Tháng", nameof(PaymentRow.PeriodDisplay), 100, maxWidth: 120));
+            paymentsGrid.Columns.Add(CreateTextColumn("colRoom", "Phòng", nameof(PaymentRow.RoomId), 100, maxWidth: 130));
+            paymentsGrid.Columns.Add(CreateTextColumn("colTenant", "Người thuê", nameof(PaymentRow.TenantName), 180, true, 200, 300));
+            paymentsGrid.Columns.Add(CreateTextColumn("colAmount", "Số tiền", nameof(PaymentRow.AmountDisplay), 140, maxWidth: 160));
+            paymentsGrid.Columns.Add(CreateTextColumn("colDueDate", "Hạn thanh toán", nameof(PaymentRow.DueDateDisplay), 160, maxWidth: 200));
+            paymentsGrid.Columns.Add(CreateTextColumn("colStatus", "Trạng thái", nameof(PaymentRow.StatusDisplay), 150, maxWidth: 180));
             gridHost.Controls.Add(paymentsGrid);
 
             emptyPaymentsLabel = new Label
@@ -1275,17 +1285,41 @@ ORDER BY ISNULL(ngayCapNhat, ngayTao) DESC";
             return timestamp.ToString("dd/MM/yyyy HH:mm");
         }
 
-        private static DataGridViewTextBoxColumn CreateTextColumn(string name, string header, string dataProperty, int minWidth)
+        private static DataGridViewTextBoxColumn CreateTextColumn(string name, string header, string dataProperty, int width, bool flexible = false, int fillWeight = 150, int? maxWidth = null)
         {
-            return new DataGridViewTextBoxColumn
+            DataGridViewTextBoxColumn column = new DataGridViewTextBoxColumn
             {
                 Name = name,
                 HeaderText = header,
-                DataPropertyName = dataProperty,
-                MinimumWidth = minWidth,
-                FillWeight = minWidth,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+                DataPropertyName = dataProperty
             };
+
+            if (flexible)
+            {
+                column.MinimumWidth = width;
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                column.FillWeight = fillWeight;
+                column.Resizable = DataGridViewTriState.False;
+                if (maxWidth.HasValue && maxWidth.Value < width)
+                {
+                    column.MinimumWidth = maxWidth.Value;
+                }
+            }
+            else
+            {
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                int appliedWidth = width;
+                if (maxWidth.HasValue && maxWidth.Value < appliedWidth)
+                {
+                    appliedWidth = maxWidth.Value;
+                }
+                column.Width = appliedWidth;
+                column.MinimumWidth = Math.Min(width, appliedWidth);
+                column.FillWeight = width;
+                column.Resizable = DataGridViewTriState.False;
+            }
+
+            return column;
         }
 
         private void InitializeComponent()

@@ -12,7 +12,7 @@ namespace QLTN.Forms
     public partial class LoginForm : ThemedForm
     {
         private TransitionHostPanel contentPanel;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 720);
         private static readonly Color PrimaryGradientTop = Color.FromArgb(18, 24, 61);      // Deep indigo
         private static readonly Color PrimaryGradientBottom = Color.FromArgb(37, 99, 235);  // Accent blue
         private static readonly Color AccentGlowPrimary = Color.FromArgb(155, 56, 189, 248);

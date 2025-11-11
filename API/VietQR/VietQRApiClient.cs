@@ -99,7 +99,7 @@ namespace QLTN.API.VietQR
         }
 
         /// <summary>
-        /// Lấy danh sách ngân hàng từ VietQR API
+        /// Lấy danh sách ngân hàng từ VietQR API v2
         /// </summary>
         /// <returns>Danh sách ngân hàng</returns>
         public async Task<BankResponse> GetBanksAsync()
@@ -108,12 +108,52 @@ namespace QLTN.API.VietQR
             {
                 using (var client = new WebClient())
                 {
-                    var response = await client.DownloadStringTaskAsync($"{_baseUrl}/banks");
-                    var result = JsonConvert.DeserializeObject<BankResponse>(response, new JsonSerializerSettings
+                    client.Headers.Add("Accept", "application/json");
+                    
+                    if (!string.IsNullOrEmpty(_apiKey))
                     {
-                        ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver()
-                    });
-                    return result;
+                        client.Headers.Add(_apiKeyHeader, _apiKey);
+                    }
+
+                    var response = await client.DownloadStringTaskAsync($"{_baseUrl}/banks");
+                    
+                    // Parse response từ API v2
+                    var apiResponse = JsonConvert.DeserializeObject<dynamic>(response);
+                    
+                    if (apiResponse == null)
+                    {
+                        throw new Exception("Invalid response from API");
+                    }
+
+                    var bankResponse = new BankResponse
+                    {
+                        Code = apiResponse.code?.ToString() ?? "00",
+                        Desc = apiResponse.desc?.ToString() ?? "Success",
+                        Success = (apiResponse.code?.ToString() ?? "00") == "00",
+                        Message = apiResponse.desc?.ToString() ?? "Success"
+                    };
+
+                    // Parse danh sách ngân hàng
+                    if (apiResponse.data != null)
+                    {
+                        var banksList = JsonConvert.DeserializeObject<List<BankInfo>>(
+                            apiResponse.data.ToString(),
+                            new JsonSerializerSettings
+                            {
+                                ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver()
+                            }
+                        );
+                        
+                        bankResponse.Data = banksList ?? new List<BankInfo>();
+                        bankResponse.Banks = bankResponse.Data;
+                    }
+                    else
+                    {
+                        bankResponse.Data = new List<BankInfo>();
+                        bankResponse.Banks = new List<BankInfo>();
+                    }
+
+                    return bankResponse;
                 }
             }
             catch (Exception ex)

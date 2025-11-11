@@ -125,9 +125,12 @@ namespace QLTN.Controls
 
             Rectangle borderRect = Rectangle.Inflate(glyphRect, -1, -1);
 
-            Color borderColor = !Enabled
-                ? Color.FromArgb(120, BorderColor)
-                : Checked ? CheckedBorderColor : BorderColor;
+            // Chỉ vẽ border màu trắng, không vẽ border đen
+            Color borderColor = Color.White;
+            if (!Enabled)
+            {
+                borderColor = Color.FromArgb(120, Color.White);
+            }
 
             if (borderRect.Width > 0 && borderRect.Height > 0)
             {

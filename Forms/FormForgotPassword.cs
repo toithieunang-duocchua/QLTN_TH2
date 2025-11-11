@@ -12,7 +12,7 @@ namespace QLTN.Forms
     public partial class FormForgotPassword : ThemedForm, IAuthView
     {
         private const int ContentWidth = 320;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 720);
         private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
         private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
         private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
@@ -214,10 +214,10 @@ namespace QLTN.Forms
                 TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(link);
-            link.ForeColor = Color.White;
-            link.LinkColor = Color.FromArgb(200, 224, 255);
-            link.ActiveLinkColor = Color.FromArgb(230, 244, 255);
-            link.VisitedLinkColor = Color.FromArgb(200, 224, 255);
+            link.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            link.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
+            link.VisitedLinkColor = Color.FromArgb(240, 244, 255);
             return link;
         }
 

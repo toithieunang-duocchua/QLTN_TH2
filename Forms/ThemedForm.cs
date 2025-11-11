@@ -297,29 +297,74 @@ namespace QLTN.Forms
             button.MouseUp += PrimaryButtonMouseUp;
         }
 
+        private static bool TryResolveActiveButton(object sender, out Button button)
+        {
+            button = sender as Button;
+            if (button == null || button.IsDisposed || button.Disposing)
+            {
+                button = null;
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void WithActiveButton(object sender, Action<Button> applyChanges)
+        {
+            if (applyChanges == null || !TryResolveActiveButton(sender, out Button button))
+            {
+                return;
+            }
+
+            try
+            {
+                applyChanges(button);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Control already torn down because a navigation swapped forms mid‑click.
+            }
+        }
+
         private void PrimaryButtonMouseEnter(object sender, EventArgs e)
         {
-            if (sender is Button button)
-            {
-                button.BackColor = PrimaryAccentHoverColor;
-            }
+            WithActiveButton(sender, button => button.BackColor = PrimaryAccentHoverColor);
         }
 
         private void PrimaryButtonMouseLeave(object sender, EventArgs e)
         {
-            if (sender is Button button)
-            {
-                button.BackColor = PrimaryAccentColor;
-            }
+            WithActiveButton(sender, button => button.BackColor = PrimaryAccentColor);
         }
 
         private void PrimaryButtonMouseDown(object sender, MouseEventArgs e)
         {
-            if (sender is Button button && e.Button == MouseButtons.Left)
+            if (e.Button != MouseButtons.Left)
             {
-                button.BackColor = PrimaryAccentPressedColor;
-                button.Padding = new Padding(button.Padding.Left, button.Padding.Top + 1, button.Padding.Right, button.Padding.Bottom - 1);
+                return;
             }
+
+            WithActiveButton(sender, button =>
+            {
+                // Kiểm tra IsDisposed để tránh ObjectDisposedException
+                if (button.IsDisposed || button.Disposing)
+                {
+                    return;
+                }
+
+                try
+                {
+                    button.BackColor = PrimaryAccentPressedColor;
+                    button.Padding = new Padding(
+                        button.Padding.Left,
+                        button.Padding.Top + 1,
+                        button.Padding.Right,
+                        button.Padding.Bottom - 1);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Button đã bị dispose, bỏ qua
+                }
+            });
         }
 
         private void PrimaryButtonMouseUp(object sender, MouseEventArgs e)
@@ -329,19 +374,66 @@ namespace QLTN.Forms
                 return;
             }
 
-            if (sender is Button button)
+            WithActiveButton(sender, button =>
             {
-                button.Padding = new Padding(button.Padding.Left, Math.Max(button.Padding.Top - 1, 0), button.Padding.Right, button.Padding.Bottom + 1);
-                Point cursor = button.PointToClient(Cursor.Position);
-                if (button.ClientRectangle.Contains(cursor))
+                // Kiểm tra IsDisposed trước mỗi lần truy cập thuộc tính
+                // để tránh ObjectDisposedException khi form bị dispose trong quá trình click
+                if (button.IsDisposed || button.Disposing)
                 {
-                    button.BackColor = PrimaryAccentHoverColor;
+                    return;
                 }
-                else
+
+                try
                 {
-                    button.BackColor = PrimaryAccentColor;
+                    button.Padding = new Padding(
+                        button.Padding.Left,
+                        Math.Max(button.Padding.Top - 1, 0),
+                        button.Padding.Right,
+                        button.Padding.Bottom + 1);
                 }
-            }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
+                if (button.IsDisposed || button.Disposing)
+                {
+                    return;
+                }
+
+                if (!button.IsHandleCreated)
+                {
+                    try
+                    {
+                        button.BackColor = PrimaryAccentColor;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // Button đã bị dispose, bỏ qua
+                    }
+                    return;
+                }
+
+                if (button.IsDisposed || button.Disposing)
+                {
+                    return;
+                }
+
+                try
+                {
+                    Point cursor = button.PointToClient(Cursor.Position);
+                    if (!button.IsDisposed && !button.Disposing)
+                    {
+                        button.BackColor = button.ClientRectangle.Contains(cursor)
+                            ? PrimaryAccentHoverColor
+                            : PrimaryAccentColor;
+                    }
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Button đã bị dispose, bỏ qua
+                }
+            });
         }
 
         /// <summary>

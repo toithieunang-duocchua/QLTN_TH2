@@ -205,6 +205,10 @@
     <Compile Include="Forms\FormContract.Designer.cs">
       <DependentUpon>FormContract.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\FormCreateMaintenanceRequest.cs" />
+    <Compile Include="Forms\FormCreateInvoice.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\FormEditContract.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -314,6 +318,7 @@
     <Compile Include="Services\ApplicationManager.cs" />
     <Compile Include="Services\SessionManager.cs" />
     <Compile Include="Services\IdleTimeoutManager.cs" />
+    <Compile Include="Services\MaintenanceRequestService.cs" />
     <Compile Include="Services\FingerprintEnrollmentService.cs" />
     <Compile Include="Services\FingerprintIntegrationSettings.cs" />
     <Compile Include="Services\FingerprintInviteService.cs" />
@@ -321,6 +326,7 @@
     <Compile Include="Services\UserService.cs" />
     <Compile Include="Services\PaymentService.cs" />
     <Compile Include="Services\VietQRBankService.cs" />
+    <Compile Include="Services\VietQRConfigService.cs" />
     <Compile Include="Services\HouseSelectionManager.cs" />
     <Compile Include="Services\HouseService.cs" />
     <Compile Include="Services\RoomService.cs" />
@@ -436,7 +442,7 @@
           BeforeTargets="Build"
           Condition="'$(OS)'=='Windows_NT' and '$(KillQltnBeforeBuild)'=='true'">
     <Message Text="Ensuring previous QLTN.exe instance is closed..." Importance="low" />
-    <Exec Command="taskkill /F /IM QLTN.exe &gt;NUL 2&gt;NUL" ContinueOnError="true" />
+    <Exec Command="&quot;$(ProjectDir)Scripts\prepare_debug_build.bat&quot; --no-pause"
+          Condition="Exists('$(ProjectDir)Scripts\prepare_debug_build.bat')" />
   </Target>
 </Project>
-

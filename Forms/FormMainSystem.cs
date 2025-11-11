@@ -144,14 +144,14 @@ namespace QLTN.Forms
 
             AddSidebarButton("Trang chủ", (s, e) => AuthNavigationManager.LoadWinForm<MainDashboardForm>());
             AddSidebarButton("Nhà Và Phòng", (s, e) => AuthNavigationManager.LoadWinForm<FormHouseManagement>());
-            AddSidebarButton("Khách Thuêª", (s, e) => LoadFormTenant());
+            AddSidebarButton("Khách Thuê", (s, e) => LoadFormTenant());
             AddSidebarButton("Vân tay", (s, e) => AuthNavigationManager.LoadWinForm<FormFingerprint>());
             AddSidebarButton("Hợp đồng", (s, e) => AuthNavigationManager.LoadWinForm<FormContract>());
             AddSidebarButton("Phương tiện", (s, e) => AuthNavigationManager.LoadWinForm<MainVehiclesForm>());
             AddSidebarButton("Tài chính", (s, e) => AuthNavigationManager.LoadWinForm<MainFinanceForm>());
             AddSidebarButton("Thanh toán", (s, e) => AuthNavigationManager.LoadWinForm<FormPayment>());
-            AddSidebarButton("Báo cáo thống kêª", (s, e) => AuthNavigationManager.LoadWinForm<MainReportsForm>());
-            AddSidebarButton("Quản lí sự cố»‘", (s, e) => AuthNavigationManager.LoadWinForm<MainIssueManagementForm>());
+            AddSidebarButton("Báo cáo thống kê", (s, e) => AuthNavigationManager.LoadWinForm<MainReportsForm>());
+            AddSidebarButton("Quản lí sự cố", (s, e) => AuthNavigationManager.LoadWinForm<MainIssueManagementForm>());
             AddSidebarButton("Tài khoản", (s, e) => AuthNavigationManager.LoadWinForm<MainAccountForm>());
             AddSidebarButton("Đăng xuất", (s, e) => ApplicationManager.Logout());
 

@@ -337,68 +337,73 @@ namespace QLTN.Forms
                 MultiSelect = false
             };
 
-            grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
-            {
-                BackColor = Color.FromArgb(60, 60, 60),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
-            };
+            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(60, 60, 60);
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             grid.EnableHeadersVisualStyles = false;
+            grid.DefaultCellStyle.Font = new Font("Segoe UI", 10F);
+            grid.DefaultCellStyle.ForeColor = Color.White;
+            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(80, 80, 80);
+            grid.DefaultCellStyle.SelectionForeColor = Color.White;
+            grid.DefaultCellStyle.Padding = new Padding(8, 10, 8, 10);
+            grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
+            grid.AllowUserToResizeColumns = false;
 
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Hợp đồng",
-                DataPropertyName = "ContractId",
-                Width = 120
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Phòng",
-                DataPropertyName = "RoomId",
-                Width = 80
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Khách thuê",
-                DataPropertyName = "TenantName",
-                Width = 160
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Kỳ thanh toán",
-                DataPropertyName = "Period",
-                Width = 140
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Số tiền",
-                DataPropertyName = "Amount",
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "C0", FormatProvider = CultureInfo.GetCultureInfo("vi-VN") },
-                Width = 120
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Trạng thái",
-                DataPropertyName = "StatusDisplay",
-                Width = 140
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Hạn thanh toán",
-                DataPropertyName = "DueDate",
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" },
-                Width = 140
-            });
-            grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Thanh toán gần nhất",
-                DataPropertyName = "PaidAt",
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" },
-                Width = 160
-            });
+            // Cột cố định
+            grid.Columns.Add(CreateTextColumn("colContract", "Hợp đồng", "ContractId", 120, maxWidth: 150));
+            grid.Columns.Add(CreateTextColumn("colRoom", "Phòng", "RoomId", 100, maxWidth: 130));
+            grid.Columns.Add(CreateTextColumn("colTenant", "Khách thuê", "TenantName", 180, true, 200, 300));
+            grid.Columns.Add(CreateTextColumn("colPeriod", "Kỳ thanh toán", "Period", 140, maxWidth: 180));
+            grid.Columns.Add(CreateTextColumn("colAmount", "Số tiền", "Amount", 140, maxWidth: 160));
+            grid.Columns[4].DefaultCellStyle = new DataGridViewCellStyle { Format = "C0", FormatProvider = CultureInfo.GetCultureInfo("vi-VN"), Alignment = DataGridViewContentAlignment.MiddleRight };
+            grid.Columns.Add(CreateTextColumn("colStatus", "Trạng thái", "StatusDisplay", 150, maxWidth: 180));
+            grid.Columns.Add(CreateTextColumn("colDueDate", "Hạn thanh toán", "DueDate", 160, maxWidth: 200));
+            grid.Columns[6].DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" };
+            grid.Columns.Add(CreateTextColumn("colPaidAt", "Thanh toán gần nhất", "PaidAt", 180, maxWidth: 220));
+            grid.Columns[7].DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" };
 
             grid.CellFormatting += PaymentsGrid_CellFormatting;
             return grid;
+        }
+
+        private DataGridViewTextBoxColumn CreateTextColumn(string name, string header, string dataProperty, int width, bool flexible = false, int fillWeight = 150, int? maxWidth = null)
+        {
+            DataGridViewTextBoxColumn column = new DataGridViewTextBoxColumn
+            {
+                Name = name,
+                HeaderText = header,
+                DataPropertyName = dataProperty
+            };
+
+            if (flexible)
+            {
+                column.MinimumWidth = width;
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                column.FillWeight = fillWeight;
+                column.Resizable = DataGridViewTriState.False;
+                if (maxWidth.HasValue && maxWidth.Value < width)
+                {
+                    column.MinimumWidth = maxWidth.Value;
+                }
+            }
+            else
+            {
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                int appliedWidth = width;
+                if (maxWidth.HasValue && maxWidth.Value < appliedWidth)
+                {
+                    appliedWidth = maxWidth.Value;
+                }
+                column.Width = appliedWidth;
+                column.MinimumWidth = Math.Min(width, appliedWidth);
+                column.FillWeight = width;
+                column.Resizable = DataGridViewTriState.False;
+            }
+
+            return column;
         }
 
         private void InitializeComponent()
@@ -410,23 +415,336 @@ namespace QLTN.Forms
 
         private void RefreshPeriodOptions()
         {
-            // TODO: Implement period options refresh
+            if (periodComboBox == null)
+            {
+                return;
+            }
+
+            try
+            {
+                periodComboBox.Items.Clear();
+                periodComboBox.Items.Add("Tất cả");
+
+                const string query = @"
+SELECT DISTINCT Period
+FROM Payments
+WHERE Period IS NOT NULL AND Period != ''
+ORDER BY Period DESC";
+
+                DataTable table = DatabaseConnection.Instance.ExecuteQuery(query);
+                foreach (DataRow row in table.Rows)
+                {
+                    string period = row.Field<string>("Period");
+                    if (!string.IsNullOrWhiteSpace(period))
+                    {
+                        // Format period từ yyyy-MM thành MM/yyyy
+                        if (DateTime.TryParseExact(period, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime periodDate))
+                        {
+                            periodComboBox.Items.Add(periodDate.ToString("MM/yyyy"));
+                        }
+                        else
+                        {
+                            periodComboBox.Items.Add(period);
+                        }
+                    }
+                }
+
+                periodComboBox.SelectedIndex = 0;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể tải danh sách kỳ thanh toán: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void UpdateSummaryCards()
         {
-            // TODO: Implement summary cards update
+            if (paymentsTable == null || paymentsTable.Rows.Count == 0)
+            {
+                totalInvoicesValueLabel.Text = "0";
+                totalInvoicesHintLabel.Text = "Chưa có hóa đơn nào";
+                outstandingValueLabel.Text = "0";
+                outstandingHintLabel.Text = "Không có khoản chờ";
+                overdueValueLabel.Text = "0";
+                overdueHintLabel.Text = "Không có công nợ quá hạn";
+                return;
+            }
+
+            CultureInfo vi = CultureInfo.GetCultureInfo("vi-VN");
+            int total = paymentsTable.Rows.Count;
+            int outstanding = 0;
+            int overdue = 0;
+            decimal outstandingAmount = 0;
+            decimal overdueAmount = 0;
+
+            foreach (DataRow row in paymentsTable.Rows)
+            {
+                string statusCode = row.Field<string>("StatusCode") ?? row.Field<string>("StatusDisplay") ?? "";
+                bool isOverdue = row.Field<bool>("IsOverdue");
+                decimal amount = row.Field<decimal>("Amount");
+
+                if (statusCode.Contains("Chờ") || statusCode.Contains("Pending") || statusCode == "0")
+                {
+                    outstanding++;
+                    outstandingAmount += amount;
+                }
+
+                if (isOverdue)
+                {
+                    overdue++;
+                    overdueAmount += amount;
+                }
+            }
+
+            totalInvoicesValueLabel.Text = total.ToString("N0", vi);
+            totalInvoicesHintLabel.Text = $"Tổng {total} hóa đơn trong hệ thống";
+
+            outstandingValueLabel.Text = outstanding.ToString("N0", vi);
+            outstandingHintLabel.Text = outstanding > 0 
+                ? $"Tổng {outstandingAmount.ToString("N0", vi)} đ đang chờ" 
+                : "Không có khoản chờ";
+
+            overdueValueLabel.Text = overdue.ToString("N0", vi);
+            overdueHintLabel.Text = overdue > 0 
+                ? $"{overdue} hóa đơn quá hạn, tổng {overdueAmount.ToString("N0", vi)} đ" 
+                : "Không có công nợ quá hạn";
         }
 
         private void ApplyFilters()
         {
-            // TODO: Implement filters
+            if (paymentsTable == null || paymentsBindingSource == null)
+            {
+                return;
+            }
+
+            try
+            {
+                IEnumerable<DataRow> query = paymentsTable.AsEnumerable();
+
+                // Filter by search keyword
+                string keyword = searchTextBox?.Text?.Trim() ?? string.Empty;
+                if (!string.IsNullOrEmpty(keyword))
+                {
+                    string normalized = keyword.ToLowerInvariant();
+                    query = query.Where(row =>
+                        (row.Field<string>("RoomId") ?? "").ToLowerInvariant().Contains(normalized) ||
+                        (row.Field<string>("TenantName") ?? "").ToLowerInvariant().Contains(normalized) ||
+                        (row.Field<string>("ContractId") ?? "").ToLowerInvariant().Contains(normalized));
+                }
+
+                // Filter by status
+                string statusFilter = statusComboBox?.SelectedItem?.ToString() ?? "Tất cả";
+                if (statusFilter != "Tất cả")
+                {
+                    switch (statusFilter)
+                    {
+                        case "Chờ thanh toán":
+                            query = query.Where(row =>
+                                (row.Field<string>("StatusCode") ?? "").Contains("Pending") ||
+                                (row.Field<string>("StatusDisplay") ?? "").Contains("Chờ"));
+                            break;
+                        case "Đang xử lý":
+                            query = query.Where(row =>
+                                (row.Field<string>("StatusCode") ?? "").Contains("Processing") ||
+                                (row.Field<string>("StatusDisplay") ?? "").Contains("Xử lý"));
+                            break;
+                        case "Quá hạn":
+                            query = query.Where(row => row.Field<bool>("IsOverdue"));
+                            break;
+                        case "Đã thanh toán":
+                            query = query.Where(row =>
+                                (row.Field<string>("StatusCode") ?? "").Contains("Completed") ||
+                                (row.Field<string>("StatusDisplay") ?? "").Contains("Đã"));
+                            break;
+                    }
+                }
+
+                // Filter by period
+                string periodFilter = periodComboBox?.SelectedItem?.ToString() ?? "Tất cả";
+                if (periodFilter != "Tất cả")
+                {
+                    // Convert MM/yyyy back to yyyy-MM if needed
+                    string periodValue = periodFilter;
+                    if (DateTime.TryParseExact(periodFilter, "MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime periodDate))
+                    {
+                        periodValue = periodDate.ToString("yyyy-MM");
+                    }
+
+                    string finalPeriodValue = periodValue;
+                    query = query.Where(row => (row.Field<string>("Period") ?? "") == finalPeriodValue);
+                }
+
+                // Create filtered DataTable
+                DataTable filteredTable = paymentsTable.Clone();
+                foreach (DataRow row in query)
+                {
+                    filteredTable.ImportRow(row);
+                }
+
+                paymentsBindingSource.DataSource = filteredTable;
+                UpdateSummaryCards();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi khi áp dụng bộ lọc: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private async Task LoadPaymentsAsync()
         {
-            // TODO: Implement async payment loading
-            await Task.CompletedTask;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+
+                if (paymentService != null)
+                {
+                    List<PaymentInfo> payments = await paymentService.GetPaymentsAsync();
+                    await Task.Run(() => PopulatePaymentsTable(payments));
+                }
+                else
+                {
+                    // Fallback: load directly from database
+                    await Task.Run(() => LoadPaymentsFromDatabase());
+                }
+
+                RefreshPeriodOptions();
+                ApplyFilters();
+                UpdateSummaryCards();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Không thể tải danh sách thanh toán: {ex.Message}",
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+        }
+
+        private void PopulatePaymentsTable(List<PaymentInfo> payments)
+        {
+            if (paymentsTable == null)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                Invoke(new Action(() => PopulatePaymentsTable(payments)));
+                return;
+            }
+
+            paymentsTable.Rows.Clear();
+
+            foreach (PaymentInfo payment in payments)
+            {
+                bool isOverdue = payment.DueDate < DateTime.Now && payment.Status != PaymentStatus.Completed;
+                string statusDisplay = GetStatusDisplay(payment.Status);
+                string statusCode = payment.Status.ToString();
+
+                paymentsTable.Rows.Add(
+                    payment.ContractId ?? string.Empty,
+                    payment.RoomId ?? string.Empty,
+                    payment.TenantName ?? string.Empty,
+                    payment.Period ?? string.Empty,
+                    payment.Amount,
+                    statusCode,
+                    statusDisplay,
+                    payment.DueDate,
+                    payment.PaidAt ?? (DateTime?)null,
+                    payment.OrderId ?? string.Empty,
+                    payment.QrCodeUrl ?? string.Empty,
+                    payment.PaymentLink ?? string.Empty,
+                    payment.Description ?? string.Empty,
+                    payment.CreatedAt,
+                    isOverdue
+                );
+            }
+        }
+
+        private void LoadPaymentsFromDatabase()
+        {
+            if (paymentsTable == null)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                Invoke(new Action(LoadPaymentsFromDatabase));
+                return;
+            }
+
+            try
+            {
+                paymentsTable.Rows.Clear();
+
+                const string query = @"
+SELECT ContractId, RoomId, TenantName, Period, Amount, Status, DueDate, PaidAt, OrderId, QrCodeUrl, PaymentLink, Description, CreatedAt
+FROM Payments
+ORDER BY CreatedAt DESC";
+
+                DataTable table = DatabaseConnection.Instance.ExecuteQuery(query);
+                foreach (DataRow row in table.Rows)
+                {
+                    int statusValue = row.Field<int>("Status");
+                    PaymentStatus status = Enum.IsDefined(typeof(PaymentStatus), statusValue)
+                        ? (PaymentStatus)statusValue
+                        : PaymentStatus.Pending;
+
+                    DateTime dueDate = row.Field<DateTime>("DueDate");
+                    bool isOverdue = dueDate < DateTime.Now && status != PaymentStatus.Completed;
+                    string statusDisplay = GetStatusDisplay(status);
+                    string statusCode = status.ToString();
+
+                    paymentsTable.Rows.Add(
+                        row.Field<string>("ContractId") ?? string.Empty,
+                        row.Field<string>("RoomId") ?? string.Empty,
+                        row.Field<string>("TenantName") ?? string.Empty,
+                        row.Field<string>("Period") ?? string.Empty,
+                        row.Field<decimal>("Amount"),
+                        statusCode,
+                        statusDisplay,
+                        dueDate,
+                        row["PaidAt"] != DBNull.Value ? row.Field<DateTime?>("PaidAt") : (DateTime?)null,
+                        row.Field<string>("OrderId") ?? string.Empty,
+                        row.Field<string>("QrCodeUrl") ?? string.Empty,
+                        row.Field<string>("PaymentLink") ?? string.Empty,
+                        row.Field<string>("Description") ?? string.Empty,
+                        row.Field<DateTime?>("CreatedAt") ?? DateTime.Now,
+                        isOverdue
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể tải dữ liệu thanh toán: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private string GetStatusDisplay(PaymentStatus status)
+        {
+            switch (status)
+            {
+                case PaymentStatus.Pending:
+                    return "Chờ thanh toán";
+                case PaymentStatus.Processing:
+                    return "Đang xử lý";
+                case PaymentStatus.Completed:
+                    return "Đã thanh toán";
+                case PaymentStatus.Failed:
+                    return "Thất bại";
+                case PaymentStatus.Cancelled:
+                    return "Đã hủy";
+                case PaymentStatus.Expired:
+                    return "Hết hạn";
+                default:
+                    return "Chưa xác định";
+            }
         }
 
         private Control CreateSummaryCard(string title, out Label valueLabel, out Label hintLabel)
@@ -522,7 +840,73 @@ namespace QLTN.Forms
 
         private void PaymentsGrid_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
-            // TODO: Implement cell formatting
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+            {
+                return;
+            }
+
+            DataGridView grid = sender as DataGridView;
+            if (grid == null)
+            {
+                return;
+            }
+
+            DataRowView rowView = grid.Rows[e.RowIndex].DataBoundItem as DataRowView;
+            if (rowView == null)
+            {
+                return;
+            }
+
+            DataRow row = rowView.Row;
+
+            // Format status column with colors
+            if (grid.Columns[e.ColumnIndex].Name == "colStatus")
+            {
+                string status = row.Field<string>("StatusDisplay") ?? "";
+                if (status.Contains("Chờ") || status.Contains("Pending"))
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(249, 115, 22); // Orange
+                }
+                else if (status.Contains("Đã") || status.Contains("Completed"))
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(16, 185, 129); // Green
+                }
+                else if (status.Contains("Quá") || status.Contains("Overdue") || row.Field<bool>("IsOverdue"))
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(239, 68, 68); // Red
+                }
+                else if (status.Contains("Xử lý") || status.Contains("Processing"))
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(59, 130, 246); // Blue
+                }
+            }
+
+            // Format amount column
+            if (grid.Columns[e.ColumnIndex].Name == "colAmount")
+            {
+                if (row["Amount"] != DBNull.Value)
+                {
+                    decimal amount = row.Field<decimal>("Amount");
+                    e.Value = amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + " đ";
+                    e.FormattingApplied = true;
+                }
+            }
+
+            // Format date columns
+            if (grid.Columns[e.ColumnIndex].Name == "colDueDate" || grid.Columns[e.ColumnIndex].Name == "colPaidAt")
+            {
+                if (row[e.ColumnIndex] != DBNull.Value && row[e.ColumnIndex] is DateTime date)
+                {
+                    e.Value = date.ToString("dd/MM/yyyy");
+                    e.FormattingApplied = true;
+
+                    // Highlight overdue dates
+                    if (grid.Columns[e.ColumnIndex].Name == "colDueDate" && date < DateTime.Now && row.Field<string>("StatusDisplay")?.Contains("Chờ") == true)
+                    {
+                        e.CellStyle.ForeColor = Color.FromArgb(239, 68, 68); // Red
+                    }
+                }
+            }
         }
 
         #endregion

@@ -298,7 +298,7 @@ namespace QLTN.Forms
                 return;
             }
 
-            FormEditContract formEditContract = new FormEditContract
+            FormEditContract formEditContract = new FormEditContract(contract.Id)
             {
                 TopLevel = false,
                 FormBorderStyle = FormBorderStyle.None,

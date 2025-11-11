@@ -15,7 +15,7 @@ namespace QLTN.Forms
     public partial class FormRegister : ThemedForm, IAuthView
     {
         private const int ContentWidth = 320;
-        private static readonly Size TargetFormSize = new Size(1024, 576);
+        private static readonly Size TargetFormSize = new Size(1024, 900);
         private static readonly Color GradientTopColor = Color.FromArgb(26, 32, 74);
         private static readonly Color GradientBottomColor = Color.FromArgb(17, 21, 54);
         private static readonly Color AccentGlowPrimary = Color.FromArgb(140, 72, 118, 255);
@@ -45,9 +45,13 @@ namespace QLTN.Forms
         private LargeRadioButton maleRadio;
         private LargeRadioButton femaleRadio;
         private Panel termsPanel;
-        private CheckBox termsCheckbox;
+        private LargeCheckBox termsCheckbox;
         private Button registerButton;
         private LinkLabel backLinkLabel;
+        private Label nameErrorLabel;
+        private Label phoneErrorLabel;
+        private Label emailErrorLabel;
+        private Label passwordErrorLabel;
         private Label errorLabel;
 
         public FormRegister()
@@ -135,12 +139,16 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
-            mainPanel = CreateAuthFrostedPanel(new Size(420, 650), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
+            mainPanel = CreateAuthFrostedPanel(new Size(420, 100), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
             mainPanel.Anchor = AnchorStyles.None;
-            mainPanel.MinimumSize = new Size(420, 0);
-            mainPanel.MaximumSize = new Size(420, int.MaxValue);
+            mainPanel.AutoSize = false;
+            mainPanel.MinimumSize = new Size(420, 100);
+            mainPanel.MaximumSize = new Size(420, (int)(ClientSize.Height * 0.95));
             Controls.Add(mainPanel);
-            AttachCentering(mainPanel);
+            
+            // Căn giữa panel khi form resize
+            CenterMainPanel();
+            Resize += (s, e) => CenterMainPanel();
 
             titleLabel = new Label
             {
@@ -157,22 +165,56 @@ namespace QLTN.Forms
 
             nameTextBox = CreateInput("txtName");
             nameTextBox.MaxLength = 100;
+            nameTextBox.TextChanged += (s, e) =>
+            {
+                SetValidationState(nameTextBox, ValidationState.Neutral);
+                if (nameErrorLabel != null)
+                {
+                    nameErrorLabel.Visible = false;
+                    nameErrorLabel.Text = string.Empty;
+                    nameErrorLabel.Height = 0;
+                    ReflowLayout();
+                }
+            };
             mainPanel.Controls.Add(nameTextBox);
+
+            nameErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            nameErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            mainPanel.Controls.Add(nameErrorLabel);
 
             phoneLabel = CreateCenteredLabel("Số điện thoại", mainPanel.Width, 0);
             mainPanel.Controls.Add(phoneLabel);
 
             phoneTextBox = CreateInput("txtPhone");
-            phoneTextBox.MaxLength = 10;
+            phoneTextBox.MaxLength = 11;
             phoneTextBox.TextChanged += PhoneTextBox_TextChanged;
             mainPanel.Controls.Add(phoneTextBox);
+
+            phoneErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            phoneErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            mainPanel.Controls.Add(phoneErrorLabel);
 
             emailLabel = CreateCenteredLabel("Địa chỉ Email", mainPanel.Width, 0);
             mainPanel.Controls.Add(emailLabel);
 
             emailTextBox = CreateInput("txtEmail");
             emailTextBox.MaxLength = 100;
+            emailTextBox.TextChanged += (s, e) =>
+            {
+                SetValidationState(emailTextBox, ValidationState.Neutral);
+                if (emailErrorLabel != null)
+                {
+                    emailErrorLabel.Visible = false;
+                    emailErrorLabel.Text = string.Empty;
+                    emailErrorLabel.Height = 0;
+                    ReflowLayout();
+                }
+            };
             mainPanel.Controls.Add(emailTextBox);
+
+            emailErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            emailErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            mainPanel.Controls.Add(emailErrorLabel);
 
             passwordLabel = CreateCenteredLabel("Mật khẩu", mainPanel.Width, 0);
             mainPanel.Controls.Add(passwordLabel);
@@ -187,6 +229,10 @@ namespace QLTN.Forms
             passwordToggle.SetPasswordVisible(false);
             passwordToggle.PasswordVisibilityChanged += PasswordToggle_PasswordVisibilityChanged;
             mainPanel.Controls.Add(passwordInputPanel);
+
+            passwordErrorLabel = CreateFieldErrorLabel(ContentWidth, ContentAlignment.MiddleLeft);
+            passwordErrorLabel.ForeColor = Color.FromArgb(255, 107, 107);
+            mainPanel.Controls.Add(passwordErrorLabel);
 
             strengthLabel = new Label
             {
@@ -250,7 +296,7 @@ namespace QLTN.Forms
             mainPanel.Controls.Add(genderPanel);
 
             termsPanel = BuildTermsPanel();
-            termsCheckbox = termsPanel.Controls.OfType<CheckBox>().FirstOrDefault();
+            termsCheckbox = termsPanel.Controls.OfType<LargeCheckBox>().FirstOrDefault();
             mainPanel.Controls.Add(termsPanel);
 
             registerButton = new Button
@@ -294,10 +340,10 @@ namespace QLTN.Forms
                 TextAlign = ContentAlignment.MiddleCenter
             };
             StyleMutedLink(backLinkLabel);
-            backLinkLabel.ForeColor = Color.White;
-            backLinkLabel.LinkColor = Color.FromArgb(210, 219, 255);
-            backLinkLabel.ActiveLinkColor = Color.White;
-            backLinkLabel.VisitedLinkColor = Color.FromArgb(210, 219, 255);
+            backLinkLabel.ForeColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            backLinkLabel.LinkColor = Color.FromArgb(240, 244, 255); // Màu sáng giống text label
+            backLinkLabel.ActiveLinkColor = Color.FromArgb(255, 255, 255); // Trắng khi hover
+            backLinkLabel.VisitedLinkColor = Color.FromArgb(240, 244, 255);
             backLinkLabel.Click += (s, e) => ShowNextForm<LoginContentForm>();
             mainPanel.Controls.Add(backLinkLabel);
 
@@ -360,7 +406,22 @@ namespace QLTN.Forms
             {
                 nameTextBox.Left = centerX;
                 nameTextBox.Top = currentY;
-                currentY = nameTextBox.Bottom + spacing;
+                currentY = nameTextBox.Bottom + 4;
+            }
+
+            if (nameErrorLabel != null)
+            {
+                nameErrorLabel.Left = centerX;
+                nameErrorLabel.Width = ContentWidth;
+                nameErrorLabel.Top = currentY;
+                if (nameErrorLabel.Visible && nameErrorLabel.Height > 0)
+                {
+                    currentY = nameErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
             }
 
             if (phoneLabel != null)
@@ -374,7 +435,22 @@ namespace QLTN.Forms
             {
                 phoneTextBox.Left = centerX;
                 phoneTextBox.Top = currentY;
-                currentY = phoneTextBox.Bottom + spacing;
+                currentY = phoneTextBox.Bottom + 4;
+            }
+
+            if (phoneErrorLabel != null)
+            {
+                phoneErrorLabel.Left = centerX;
+                phoneErrorLabel.Width = ContentWidth;
+                phoneErrorLabel.Top = currentY;
+                if (phoneErrorLabel.Visible && phoneErrorLabel.Height > 0)
+                {
+                    currentY = phoneErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
             }
 
             if (emailLabel != null)
@@ -388,7 +464,22 @@ namespace QLTN.Forms
             {
                 emailTextBox.Left = centerX;
                 emailTextBox.Top = currentY;
-                currentY = emailTextBox.Bottom + spacing;
+                currentY = emailTextBox.Bottom + 4;
+            }
+
+            if (emailErrorLabel != null)
+            {
+                emailErrorLabel.Left = centerX;
+                emailErrorLabel.Width = ContentWidth;
+                emailErrorLabel.Top = currentY;
+                if (emailErrorLabel.Visible && emailErrorLabel.Height > 0)
+                {
+                    currentY = emailErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
             }
 
             if (passwordLabel != null)
@@ -402,7 +493,22 @@ namespace QLTN.Forms
             {
                 passwordInputPanel.Left = centerX;
                 passwordInputPanel.Top = currentY;
-                currentY = passwordInputPanel.Bottom + smallSpacing;
+                currentY = passwordInputPanel.Bottom + 4;
+            }
+
+            if (passwordErrorLabel != null)
+            {
+                passwordErrorLabel.Left = centerX;
+                passwordErrorLabel.Width = ContentWidth;
+                passwordErrorLabel.Top = currentY;
+                if (passwordErrorLabel.Visible && passwordErrorLabel.Height > 0)
+                {
+                    currentY = passwordErrorLabel.Bottom + 8;
+                }
+                else
+                {
+                    currentY += 4;
+                }
             }
 
             if (strengthLabel != null)
@@ -470,6 +576,16 @@ namespace QLTN.Forms
             }
 
             mainPanel.Height = Math.Max(currentY + mainPanel.Padding.Bottom, mainPanel.Padding.Top);
+            CenterMainPanel();
+        }
+
+        private void CenterMainPanel()
+        {
+            if (mainPanel == null) return;
+            
+            int x = Math.Max((ClientSize.Width - mainPanel.Width) / 2, 0);
+            int y = Math.Max((ClientSize.Height - mainPanel.Height) / 2, 0);
+            mainPanel.Location = new Point(x, y);
         }
 
         private void HandleEnterKeyPress()
@@ -505,6 +621,26 @@ namespace QLTN.Forms
                 phoneTextBox.Text = digits;
                 phoneTextBox.SelectionStart = Math.Max(caret, 0);
             }
+
+            // Cảnh báo nếu không bắt đầu bằng số 0
+            if (phoneErrorLabel != null)
+            {
+                if (!string.IsNullOrEmpty(digits) && !digits.StartsWith("0"))
+                {
+                    phoneErrorLabel.Text = "Số điện thoại phải bắt đầu bằng số 0";
+                    phoneErrorLabel.Visible = true;
+                    phoneErrorLabel.Height = MeasureLabelHeight(phoneErrorLabel, phoneErrorLabel.Text);
+                    SetValidationState(phoneTextBox, ValidationState.Error);
+                }
+                else
+                {
+                    phoneErrorLabel.Visible = false;
+                    phoneErrorLabel.Text = string.Empty;
+                    phoneErrorLabel.Height = 0;
+                    SetValidationState(phoneTextBox, ValidationState.Neutral);
+                }
+                ReflowLayout();
+            }
         }
 
         private void PasswordTextBox_TextChanged(object sender, EventArgs e)
@@ -514,30 +650,73 @@ namespace QLTN.Forms
             {
                 strengthLabel.Visible = false;
                 strengthLabel.Text = string.Empty;
+                if (passwordErrorLabel != null)
+                {
+                    passwordErrorLabel.Visible = false;
+                    passwordErrorLabel.Text = string.Empty;
+                    passwordErrorLabel.Height = 0;
+                }
                 SetValidationState(passwordTextBox, ValidationState.Neutral);
                 ReflowLayout();
                 return;
             }
 
+            // Kiểm tra mật khẩu không được chứa ký tự có dấu tiếng Việt
+            if (ContainsVietnameseAccents(password))
+            {
+                if (passwordErrorLabel != null)
+                {
+                    passwordErrorLabel.Text = "Mật khẩu không được chứa ký tự có dấu";
+                    passwordErrorLabel.Visible = true;
+                    passwordErrorLabel.Height = MeasureLabelHeight(passwordErrorLabel, passwordErrorLabel.Text);
+                    SetValidationState(passwordTextBox, ValidationState.Error);
+                }
+                strengthLabel.Visible = false;
+                ReflowLayout();
+                return;
+            }
+
+            // Xóa cảnh báo ký tự có dấu nếu đã sửa
+            if (passwordErrorLabel != null && passwordErrorLabel.Text.Contains("ký tự có dấu"))
+            {
+                passwordErrorLabel.Visible = false;
+                passwordErrorLabel.Text = string.Empty;
+                passwordErrorLabel.Height = 0;
+            }
+
             int strength = CalculatePasswordStrength(password);
             if (strength <= 2)
             {
-                strengthLabel.Text = "Mật khẩu yếu";
+                strengthLabel.Text = "Mật khẩu yếu gồm:\n8 ký tự, chữ hoa, chữ thường, số, ký tự đặc biệt";
                 strengthLabel.ForeColor = Color.FromArgb(255, 107, 107);
             }
             else if (strength <= 4)
             {
-                strengthLabel.Text = "Mật khẩu trung bình";
+                strengthLabel.Text = "Mật khẩu trung bình:\ncần thêm độ dài hoặc ký tự đặc biệt";
                 strengthLabel.ForeColor = Color.FromArgb(255, 211, 61);
             }
             else
             {
-                strengthLabel.Text = "Mật khẩu mạnh";
+                strengthLabel.Text = "Mật khẩu mạnh gồm:\n8+ ký tự, chữ hoa, chữ thường, số, ký tự đặc biệt";
                 strengthLabel.ForeColor = Color.FromArgb(107, 207, 127);
             }
 
             strengthLabel.Visible = true;
             ReflowLayout();
+        }
+
+        private bool ContainsVietnameseAccents(string text)
+        {
+            // Kiểm tra các ký tự có dấu tiếng Việt
+            string vietnameseChars = "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđĐ";
+            foreach (char c in text)
+            {
+                if (vietnameseChars.Contains(c))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private int CalculatePasswordStrength(string password)
@@ -565,42 +744,77 @@ namespace QLTN.Forms
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                ShowError("Vui lòng nhập họ và tên đầy đủ", nameTextBox);
+                ShowError("Vui lòng nhập họ và tên đầy đủ", nameTextBox, nameErrorLabel);
+                nameTextBox.Focus();
+                return;
+            }
+
+            // Kiểm tra tên phải có dấu cách (họ và tên)
+            if (!name.Contains(" "))
+            {
+                ShowError("Ghi rõ họ tên thôi", nameTextBox, nameErrorLabel);
+                nameTextBox.Focus();
+                return;
+            }
+
+            // Kiểm tra tên không được chỉ có 1 ký tự trước dấu cách
+            string[] nameParts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (nameParts.Length < 2)
+            {
+                ShowError("Ghi rõ họ tên thôi", nameTextBox, nameErrorLabel);
                 nameTextBox.Focus();
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(phone))
             {
-                ShowError("Vui lòng nhập số điện thoại", phoneTextBox);
+                ShowError("Vui lòng nhập số điện thoại", phoneTextBox, phoneErrorLabel);
                 phoneTextBox.Focus();
                 return;
             }
 
-            if (phone.Length != 10 || !phone.StartsWith("0"))
+            if (!phone.StartsWith("0"))
             {
-                ShowError("Số điện thoại phải có 10 chữ số và bắt đầu bằng số 0", phoneTextBox);
+                ShowError("Số điện thoại phải bắt đầu bằng số 0", phoneTextBox, phoneErrorLabel);
+                phoneTextBox.Focus();
+                return;
+            }
+
+            if (phone.Length != 10 && phone.Length != 11)
+            {
+                ShowError("Số điện thoại phải có 10 hoặc 11 chữ số", phoneTextBox, phoneErrorLabel);
                 phoneTextBox.Focus();
                 return;
             }
 
             if (!string.IsNullOrEmpty(email) && !Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
             {
-                ShowError("Địa chỉ email không hợp lệ", emailTextBox);
+                ShowError("Địa chỉ email không hợp lệ", emailTextBox, emailErrorLabel);
                 emailTextBox.Focus();
+                return;
+            }
+
+            // Kiểm tra mật khẩu không được chứa ký tự có dấu
+            if (ContainsVietnameseAccents(password))
+            {
+                ShowError("Mật khẩu không được chứa ký tự có dấu", passwordTextBox, passwordErrorLabel);
+                passwordTextBox.Focus();
                 return;
             }
 
             if (CalculatePasswordStrength(password) <= 2)
             {
-                ShowError("Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt", passwordTextBox);
+                ShowError("Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt", passwordTextBox, passwordErrorLabel);
                 passwordTextBox.Focus();
                 return;
             }
 
             if (!acceptedTerms)
             {
-                ShowError("Bạn cần đồng ý điều khoản trước khi đăng ký");
+                errorLabel.Text = "Bạn cần đồng ý điều khoản trước khi đăng ký";
+                errorLabel.Visible = true;
+                errorLabel.Height = MeasureLabelHeight(errorLabel, errorLabel.Text);
+                ReflowLayout();
                 termsCheckbox?.Focus();
                 return;
             }
@@ -609,14 +823,14 @@ namespace QLTN.Forms
             {
                 if (userService.IsPhoneRegistered(phone))
                 {
-                    ShowError("Số điện thoại này đã được đăng ký trước đó", phoneTextBox);
+                    ShowError("Số điện thoại này đã được đăng ký trước đó", phoneTextBox, phoneErrorLabel);
                     phoneTextBox.Focus();
                     return;
                 }
 
                 if (!string.IsNullOrEmpty(email) && userService.IsEmailRegistered(email))
                 {
-                    ShowError("Địa chỉ email này đã được đăng ký trước đó", emailTextBox);
+                    ShowError("Địa chỉ email này đã được đăng ký trước đó", emailTextBox, emailErrorLabel);
                     emailTextBox.Focus();
                     return;
                 }
@@ -638,23 +852,55 @@ namespace QLTN.Forms
             }
             catch (Exception ex)
             {
-                ShowError($"Lỗi: {ex.Message}");
+                errorLabel.Text = WrapErrorMessage($"Lỗi: {ex.Message}");
+                errorLabel.Visible = true;
+                errorLabel.Height = MeasureLabelHeight(errorLabel, errorLabel.Text);
+                ReflowLayout();
             }
         }
 
-        private void ShowError(string message, params TextBox[] inputs)
+        private void ShowError(string message, TextBox input, Label errorLabel)
         {
-            errorLabel.Text = message;
-            errorLabel.Visible = true;
-            errorLabel.Height = MeasureLabelHeight(errorLabel, message);
-            ReflowLayout();
+            if (errorLabel != null)
+            {
+                string wrappedMessage = WrapErrorMessage(message);
+                errorLabel.Text = wrappedMessage;
+                errorLabel.Visible = true;
+                errorLabel.Height = MeasureLabelHeight(errorLabel, wrappedMessage);
+                ReflowLayout();
+            }
 
-            if (inputs == null) return;
-
-            foreach (TextBox input in inputs)
+            if (input != null)
             {
                 SetValidationState(input, ValidationState.Error);
             }
+        }
+
+        private string WrapErrorMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return message;
+
+            // Chỉ tách thành 2 dòng nếu message thực sự quá dài (tăng ngưỡng lên 60)
+            if (message.Length > 60)
+            {
+                int splitPos = message.Length / 2;
+                int bestPos = splitPos;
+
+                // Tìm dấu cách hoặc dấu phẩy gần vị trí giữa nhất
+                for (int i = splitPos - 5; i <= splitPos + 5 && i < message.Length; i++)
+                {
+                    if (i > 0 && (message[i] == ' ' || message[i] == ',' || message[i] == ':'))
+                    {
+                        bestPos = i + 1;
+                        break;
+                    }
+                }
+
+                return message.Substring(0, bestPos).Trim() + "\n" + message.Substring(bestPos).Trim();
+            }
+
+            return message;
         }
 
         private int MeasureLabelHeight(Label label, string message)
@@ -730,22 +976,20 @@ namespace QLTN.Forms
                 Padding = Padding.Empty
             };
 
-            CheckBox checkBox = new CheckBox
+            LargeCheckBox checkBox = new LargeCheckBox
             {
                 Name = "chkTerms",
-                AutoSize = false,
                 Size = new Size(checkboxSize, checkboxSize),
                 Location = new Point(0, topPadding),
                 BackColor = Color.Transparent,
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 18)
+                ForeColor = Color.White,
+                GlyphSize = checkboxSize - 4,
+                BorderColor = Color.FromArgb(140, 140, 140),
+                CheckedBorderColor = Color.FromArgb(59, 130, 246),
+                CheckedFillColor = Color.FromArgb(59, 130, 246),
+                CheckmarkColor = Color.White,
+                UncheckedFillColor = Color.Transparent
             };
-            checkBox.FlatAppearance.BorderSize = 2;
-            checkBox.FlatAppearance.BorderColor = Color.FromArgb(140, 140, 140);
-            checkBox.FlatAppearance.CheckedBackColor = Color.Transparent;
-            checkBox.FlatAppearance.MouseOverBackColor = Color.FromArgb(20, 255, 255, 255);
-            checkBox.FlatAppearance.MouseDownBackColor = Color.FromArgb(30, 255, 255, 255);
             panel.Controls.Add(checkBox);
 
             if (uiTip == null)

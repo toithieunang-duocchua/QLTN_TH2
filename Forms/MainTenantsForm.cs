@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using QLTN.Controls;
+using QLTN.Database;
+using QLTN.Models;
+using QLTN.Services;
 
 namespace QLTN.Forms
 {
@@ -12,16 +16,19 @@ namespace QLTN.Forms
     /// </summary>
     public sealed class MainTenantsForm : ThemedForm
     {
+        private readonly TenantService tenantService = new TenantService();
+        
         private Panel surfacePanel;
         private StyledTextBox searchTextBox;
         private ComboBox statusComboBox;
         private ListView tenantsListView;
-        private readonly List<TenantItem> tenantItems = new List<TenantItem>();
+        private readonly List<Tenant> allTenants = new List<Tenant>();
 
         public MainTenantsForm()
         {
             InitializeComponent();
             BuildLayout();
+            Load += (_, __) => LoadTenantsFromDatabase();
         }
 
         private void BuildLayout()
@@ -136,12 +143,23 @@ namespace QLTN.Forms
                 Margin = new Padding(18, 0, 0, 0)
             };
             StylePrimaryButton(addTenantButton);
-            addTenantButton.Click += (_, __) => MessageBox.Show(
-                "Tính năng thêm người thuê sẽ được triển khai ở bước tiếp theo.",
-                "Đang phát triển",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            addTenantButton.Click += (_, __) => ShowAddTenantForm();
             filterPanel.Controls.Add(addTenantButton);
+
+            Button refreshButton = new Button
+            {
+                Text = "Làm mới",
+                Font = new Font("Segoe UI", 10),
+                Size = new Size(120, 36),
+                Margin = new Padding(12, 0, 0, 0)
+            };
+            StylePrimaryButton(refreshButton);
+            refreshButton.BackColor = Color.FromArgb(100, 116, 139);
+            refreshButton.ForeColor = Color.White;
+            refreshButton.FlatStyle = FlatStyle.Flat;
+            refreshButton.FlatAppearance.BorderSize = 0;
+            refreshButton.Click += (_, __) => LoadTenantsFromDatabase();
+            filterPanel.Controls.Add(refreshButton);
 
             tenantsListView = new ListView
             {
@@ -159,24 +177,38 @@ namespace QLTN.Forms
             };
             tenantsListView.Columns.Add("Họ tên", 220);
             tenantsListView.Columns.Add("Số điện thoại", 120);
-            tenantsListView.Columns.Add("Phòng", 80);
+            tenantsListView.Columns.Add("Phòng", 100);
+            tenantsListView.Columns.Add("Tòa nhà", 100);
             tenantsListView.Columns.Add("Trạng thái", 140);
             tenantsListView.Columns.Add("Ghi chú", 220);
+            tenantsListView.DoubleClick += TenantsListView_DoubleClick;
             layout.Controls.Add(tenantsListView, 0, 3);
-
-            PopulateTenantItems();
-            ApplyTenantFilter();
         }
 
-        private void PopulateTenantItems()
+        private void LoadTenantsFromDatabase()
         {
-            tenantItems.Clear();
-            tenantItems.Add(new TenantItem("Nguyễn Minh Trí", "0905123456", "A203", "Đang ở", "Thanh toán đúng hạn."));
-            tenantItems.Add(new TenantItem("Trần Thị Ngọc Mai", "0938123999", "B102", "Đang ở", "Ưu tiên xử lý yêu cầu bảo trì."));
-            tenantItems.Add(new TenantItem("Huỳnh Đức Khải", "0978888123", "B305", "Sắp trả phòng", "Hẹn bàn giao ngày 15/11."));
-            tenantItems.Add(new TenantItem("Phạm Hữu Quang", "0967234466", "A105", "Đang ở", "Gia hạn hợp đồng tháng tới."));
-            tenantItems.Add(new TenantItem("Vũ Phương Thảo", "0987654321", "---", "Tiềm năng", "Đang giữ chỗ phòng A401."));
-            tenantItems.Add(new TenantItem("Lê Quốc Việt", "0912345678", "B201", "Đang ở", "Chưa thanh toán kỳ 10/2024."));
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                allTenants.Clear();
+
+                IReadOnlyList<Tenant> tenants = tenantService.GetTenantSummaries();
+                allTenants.AddRange(tenants);
+
+                ApplyTenantFilter();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Không thể tải danh sách người thuê: {ex.Message}",
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
         }
 
         private void ApplyTenantFilter()
@@ -192,32 +224,129 @@ namespace QLTN.Forms
             tenantsListView.BeginUpdate();
             tenantsListView.Items.Clear();
 
-            IEnumerable<TenantItem> filtered = tenantItems;
+            IEnumerable<Tenant> filtered = allTenants;
 
             if (!string.IsNullOrEmpty(keyword))
             {
-                filtered = filtered.Where(item =>
-                    item.FullName.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    item.Phone.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    item.Room.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0);
+                string normalized = keyword.ToLowerInvariant();
+                filtered = filtered.Where(tenant =>
+                    (tenant.FullName ?? "").ToLowerInvariant().Contains(normalized) ||
+                    (tenant.PhoneNumber ?? "").ToLowerInvariant().Contains(normalized) ||
+                    (tenant.RoomCode ?? "").ToLowerInvariant().Contains(normalized) ||
+                    (tenant.Email ?? "").ToLowerInvariant().Contains(normalized));
             }
 
             if (!string.IsNullOrEmpty(status) && !status.Equals("Tất cả", StringComparison.OrdinalIgnoreCase))
             {
-                filtered = filtered.Where(item => item.Status.Equals(status, StringComparison.OrdinalIgnoreCase));
+                filtered = filtered.Where(tenant =>
+                {
+                    string contractStatus = tenant.ContractStatus ?? "";
+                    switch (status)
+                    {
+                        case "Đang ở":
+                            return contractStatus.Contains("Dang thue") || contractStatus.Contains("Đang thuê");
+                        case "Sắp trả phòng":
+                            return contractStatus.Contains("Sap tra") || contractStatus.Contains("Sắp trả");
+                        case "Tiềm năng":
+                            return string.IsNullOrEmpty(contractStatus) || contractStatus.Contains("Tiem nang");
+                        default:
+                            return true;
+                    }
+                });
             }
 
-            foreach (TenantItem tenant in filtered)
+            foreach (Tenant tenant in filtered)
             {
-                ListViewItem listViewItem = new ListViewItem(tenant.FullName);
-                listViewItem.SubItems.Add(tenant.Phone);
-                listViewItem.SubItems.Add(tenant.Room);
-                listViewItem.SubItems.Add(tenant.Status);
-                listViewItem.SubItems.Add(tenant.Note);
-                tenantsListView.Items.Add(listViewItem);
+                ListViewItem item = new ListViewItem(tenant.FullName ?? "");
+                item.SubItems.Add(tenant.PhoneNumber ?? "");
+                item.SubItems.Add(tenant.RoomCode ?? "---");
+                item.SubItems.Add(tenant.HouseName ?? "---");
+                
+                string statusDisplay = GetTenantStatusDisplay(tenant);
+                item.SubItems.Add(statusDisplay);
+                
+                item.SubItems.Add(tenant.Notes ?? "");
+                item.Tag = tenant;
+                tenantsListView.Items.Add(item);
             }
 
             tenantsListView.EndUpdate();
+        }
+
+        private string GetTenantStatusDisplay(Tenant tenant)
+        {
+            if (string.IsNullOrWhiteSpace(tenant.ContractStatus))
+            {
+                return "Tiềm năng";
+            }
+
+            string status = tenant.ContractStatus.ToLowerInvariant();
+            if (status.Contains("dang thue") || status.Contains("đang thuê"))
+            {
+                return "Đang ở";
+            }
+            else if (status.Contains("sap tra") || status.Contains("sắp trả"))
+            {
+                return "Sắp trả phòng";
+            }
+            else if (status.Contains("het han") || status.Contains("hết hạn"))
+            {
+                return "Hết hạn";
+            }
+            else
+            {
+                return tenant.ContractStatus;
+            }
+        }
+
+        private void ShowAddTenantForm()
+        {
+            try
+            {
+                using (FormAddTenant form = new FormAddTenant())
+                {
+                    if (form.ShowDialog(this) == DialogResult.OK)
+                    {
+                        LoadTenantsFromDatabase();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể mở form thêm người thuê: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void TenantsListView_DoubleClick(object sender, EventArgs e)
+        {
+            if (tenantsListView.SelectedItems.Count == 0)
+            {
+                return;
+            }
+
+            ListViewItem selectedItem = tenantsListView.SelectedItems[0];
+            if (selectedItem.Tag is Tenant tenant)
+            {
+                try
+                {
+                    // Mở form quản lý tenant (FormTenant là form quản lý danh sách, không phải chi tiết)
+                    // Có thể tạo form chi tiết riêng hoặc hiển thị thông tin trong MessageBox
+                    string info = $"Thông tin người thuê:\n\n" +
+                                 $"Họ tên: {tenant.FullName}\n" +
+                                 $"Số điện thoại: {tenant.PhoneNumber}\n" +
+                                 $"Email: {tenant.Email ?? "---"}\n" +
+                                 $"Phòng: {tenant.RoomCode ?? "---"}\n" +
+                                 $"Tòa nhà: {tenant.HouseName ?? "---"}\n" +
+                                 $"Trạng thái: {GetTenantStatusDisplay(tenant)}\n" +
+                                 $"Ghi chú: {tenant.Notes ?? "---"}";
+                    
+                    MessageBox.Show(info, "Chi tiết người thuê", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Không thể hiển thị chi tiết người thuê: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private void InitializeComponent()
@@ -231,22 +360,5 @@ namespace QLTN.Forms
             ResumeLayout(false);
         }
 
-        private readonly struct TenantItem
-        {
-            public TenantItem(string fullName, string phone, string room, string status, string note)
-            {
-                FullName = fullName;
-                Phone = phone;
-                Room = room;
-                Status = status;
-                Note = note;
-            }
-
-            public string FullName { get; }
-            public string Phone { get; }
-            public string Room { get; }
-            public string Status { get; }
-            public string Note { get; }
-        }
     }
 }

@@ -1,45 +1,34 @@
-using System.Drawing;
+using System;
 using System.Windows.Forms;
 
 namespace QLTN.Forms
 {
     /// <summary>
-    /// Placeholder view for contract management until business logic is wired up.
+    /// Wrapper for FormContract to integrate with MainSystem navigation.
     /// </summary>
     public sealed class MainContractsForm : ThemedForm
     {
+        private FormContract contractForm;
+
         public MainContractsForm()
         {
             InitializeComponent();
-            BuildLayout();
-        }
-
-        private void BuildLayout()
-        {
-            Text = "Hợp đồng - Hệ thống QLTN";
-
-            Panel surface = CreateSurfacePanel(new Size(860, 520));
-            surface.Anchor = AnchorStyles.None;
-            Controls.Add(surface);
-            AttachCentering(surface);
-
-            Label label = new Label
+            contractForm = new FormContract
             {
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 20, FontStyle.Bold),
-                Text = "Khu vực quản lý hợp đồng\nĐang chờ hoàn thiện nghiệp vụ."
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                Dock = DockStyle.Fill
             };
-            surface.Controls.Add(label);
+            Controls.Add(contractForm);
+            contractForm.Show();
         }
 
         private void InitializeComponent()
         {
             SuspendLayout();
-            AutoScaleDimensions = new SizeF(6F, 13F);
+            AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1024, 576);
+            ClientSize = new System.Drawing.Size(1024, 576);
             Name = "MainContractsForm";
             Text = "Hợp đồng";
             ResumeLayout(false);

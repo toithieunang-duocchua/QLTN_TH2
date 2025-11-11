@@ -218,8 +218,13 @@ namespace QLTN.Forms
 
             Button btnRefresh = CreatePrimaryButton("Tải dữ liệu");
             btnRefresh.Margin = new Padding(0, 22, 12, 0);
-            btnRefresh.Click += (_, __) => RefreshFinanceData();
+            btnRefresh.Click += (_, __) => ImportDataFromFile();
             filters.Controls.Add(btnRefresh);
+
+            Button btnLoadFromDB = CreateSecondaryButton("Tải từ DB");
+            btnLoadFromDB.Margin = new Padding(0, 22, 12, 0);
+            btnLoadFromDB.Click += (_, __) => RefreshFinanceData();
+            filters.Controls.Add(btnLoadFromDB);
 
             Button btnExport = CreateSecondaryButton("Xuất CSV");
             btnExport.Margin = new Padding(0, 22, 0, 0);
@@ -345,6 +350,308 @@ namespace QLTN.Forms
             }
         }
 
+        private void ImportDataFromFile()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Filter = "CSV Files (*.csv)|*.csv|Excel Files (*.xlsx;*.xls)|*.xlsx;*.xls|All Files (*.*)|*.*";
+                dialog.Title = "Chọn file dữ liệu để import";
+                dialog.Multiselect = false;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                try
+                {
+                    Cursor = Cursors.WaitCursor;
+                    string filePath = dialog.FileName;
+                    string extension = Path.GetExtension(filePath).ToLowerInvariant();
+
+                    List<FinanceTransactionRow> importedRows = new List<FinanceTransactionRow>();
+
+                    if (extension == ".csv")
+                    {
+                        importedRows = ImportFromCsv(filePath);
+                    }
+                    else if (extension == ".xlsx" || extension == ".xls")
+                    {
+                        MessageBox.Show("Chức năng import Excel sẽ được bổ sung sau. Vui lòng sử dụng file CSV.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    else
+                    {
+                        MessageBox.Show("Định dạng file không được hỗ trợ. Vui lòng chọn file CSV hoặc Excel.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    if (importedRows.Count == 0)
+                    {
+                        MessageBox.Show("Không có dữ liệu hợp lệ trong file.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    // Import vào database
+                    ImportToDatabase(importedRows);
+
+                    // Load lại và hiển thị
+                    LoadTransactions();
+                    PopulateFilters();
+                    ApplyFilters();
+
+                    MessageBox.Show($"Đã import thành công {importedRows.Count} bản ghi.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"Không thể import dữ liệu từ file.\nChi tiết: {ex.Message}",
+                        "Lỗi",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    Cursor = Cursors.Default;
+                }
+            }
+        }
+
+        private List<FinanceTransactionRow> ImportFromCsv(string filePath)
+        {
+            List<FinanceTransactionRow> rows = new List<FinanceTransactionRow>();
+            string[] lines = File.ReadAllLines(filePath, Encoding.UTF8);
+
+            if (lines.Length < 2)
+            {
+                throw new Exception("File CSV phải có ít nhất 1 dòng header và 1 dòng dữ liệu.");
+            }
+
+            // Parse header để xác định vị trí cột
+            string[] headers = ParseCsvLine(lines[0]);
+            Dictionary<string, int> columnIndex = new Dictionary<string, int>();
+            for (int i = 0; i < headers.Length; i++)
+            {
+                string header = headers[i].Trim().ToLowerInvariant();
+                columnIndex[header] = i;
+            }
+
+            // Xác định các cột cần thiết
+            int roomIndex = GetColumnIndex(columnIndex, new[] { "room", "roomid", "phòng", "mã phòng" });
+            int tenantIndex = GetColumnIndex(columnIndex, new[] { "tenant", "tenantname", "người thuê", "khách thuê" });
+            int amountIndex = GetColumnIndex(columnIndex, new[] { "amount", "số tiền", "tiền", "amount (vnđ)" });
+            int dueDateIndex = GetColumnIndex(columnIndex, new[] { "duedate", "hạn thanh toán", "hạn", "ngày hạn" });
+            int periodIndex = GetColumnIndex(columnIndex, new[] { "period", "kỳ", "tháng", "month" });
+            int statusIndex = GetColumnIndex(columnIndex, new[] { "status", "trạng thái", "statuscode" });
+            int paidAtIndex = GetColumnIndex(columnIndex, new[] { "paidat", "thanh toán", "ngày thanh toán", "paid at" });
+
+            if (roomIndex < 0 || amountIndex < 0 || dueDateIndex < 0)
+            {
+                throw new Exception("File CSV thiếu các cột bắt buộc: RoomId/Room, Amount/Số tiền, DueDate/Hạn thanh toán");
+            }
+
+            // Parse từng dòng dữ liệu
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string[] values = ParseCsvLine(lines[i]);
+                    if (values.Length <= Math.Max(roomIndex, Math.Max(amountIndex, dueDateIndex)))
+                    {
+                        continue; // Bỏ qua dòng không đủ cột
+                    }
+
+                    FinanceTransactionRow row = new FinanceTransactionRow
+                    {
+                        RoomId = GetCsvValue(values, roomIndex) ?? string.Empty,
+                        TenantName = GetCsvValue(values, tenantIndex) ?? string.Empty,
+                        Period = GetCsvValue(values, periodIndex) ?? DateTime.Now.ToString("yyyy-MM")
+                    };
+
+                    // Parse số tiền
+                    string amountStr = GetCsvValue(values, amountIndex);
+                    if (decimal.TryParse(amountStr?.Replace(",", "").Replace(".", "").Trim(), NumberStyles.Number, CultureInfo.GetCultureInfo("vi-VN"), out decimal amount))
+                    {
+                        row.Amount = amount;
+                    }
+                    else
+                    {
+                        continue; // Bỏ qua nếu không parse được số tiền
+                    }
+
+                    // Parse ngày hạn
+                    string dueDateStr = GetCsvValue(values, dueDateIndex);
+                    if (DateTime.TryParse(dueDateStr, CultureInfo.GetCultureInfo("vi-VN"), DateTimeStyles.None, out DateTime dueDate))
+                    {
+                        row.DueDate = dueDate;
+                    }
+                    else if (DateTime.TryParseExact(dueDateStr, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out dueDate))
+                    {
+                        row.DueDate = dueDate;
+                    }
+                    else
+                    {
+                        row.DueDate = DateTime.Now.AddDays(7); // Mặc định 7 ngày
+                    }
+
+                    // Parse ngày thanh toán (nếu có)
+                    string paidAtStr = GetCsvValue(values, paidAtIndex);
+                    if (!string.IsNullOrWhiteSpace(paidAtStr) && DateTime.TryParse(paidAtStr, CultureInfo.GetCultureInfo("vi-VN"), DateTimeStyles.None, out DateTime paidAt))
+                    {
+                        row.PaidAt = paidAt;
+                        row.Status = PaymentStatus.Completed;
+                    }
+                    else
+                    {
+                        row.PaidAt = null;
+                        // Parse trạng thái
+                        string statusStr = GetCsvValue(values, statusIndex)?.ToLowerInvariant() ?? "";
+                        if (statusStr.Contains("đã") || statusStr.Contains("completed") || statusStr.Contains("thu"))
+                        {
+                            row.Status = PaymentStatus.Completed;
+                        }
+                        else if (statusStr.Contains("xử lý") || statusStr.Contains("processing"))
+                        {
+                            row.Status = PaymentStatus.Processing;
+                        }
+                        else
+                        {
+                            row.Status = PaymentStatus.Pending;
+                        }
+                    }
+
+                    rows.Add(row);
+                }
+                catch
+                {
+                    // Bỏ qua dòng lỗi, tiếp tục với dòng tiếp theo
+                    continue;
+                }
+            }
+
+            return rows;
+        }
+
+        private int GetColumnIndex(Dictionary<string, int> columnIndex, string[] possibleNames)
+        {
+            foreach (string name in possibleNames)
+            {
+                if (columnIndex.ContainsKey(name))
+                {
+                    return columnIndex[name];
+                }
+            }
+            return -1;
+        }
+
+        private string GetCsvValue(string[] values, int index)
+        {
+            if (index < 0 || index >= values.Length)
+            {
+                return null;
+            }
+            return values[index]?.Trim().Trim('"') ?? string.Empty;
+        }
+
+        private string[] ParseCsvLine(string line)
+        {
+            List<string> fields = new List<string>();
+            bool inQuotes = false;
+            StringBuilder currentField = new StringBuilder();
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (c == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        // Escaped quote
+                        currentField.Append('"');
+                        i++; // Skip next quote
+                    }
+                    else
+                    {
+                        // Toggle quote state
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (c == ',' && !inQuotes)
+                {
+                    // End of field
+                    fields.Add(currentField.ToString());
+                    currentField.Clear();
+                }
+                else
+                {
+                    currentField.Append(c);
+                }
+            }
+
+            // Add last field
+            fields.Add(currentField.ToString());
+
+            return fields.ToArray();
+        }
+
+        private void ImportToDatabase(List<FinanceTransactionRow> rows)
+        {
+            using (System.Data.SqlClient.SqlConnection connection = DatabaseConnection.Instance.GetConnection())
+            {
+                connection.Open();
+
+                foreach (FinanceTransactionRow row in rows)
+                {
+                    try
+                    {
+                        // Parse period nếu chưa có
+                        string period = row.Period;
+                        if (string.IsNullOrWhiteSpace(period))
+                        {
+                            period = row.DueDate.ToString("yyyy-MM");
+                        }
+                        else if (DateTime.TryParseExact(period, "MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime periodDate))
+                        {
+                            period = periodDate.ToString("yyyy-MM");
+                        }
+
+                        const string query = @"
+INSERT INTO Payments (ContractId, RoomId, TenantName, Period, Amount, DueDate, PaidAt, Status, Description, CreatedAt)
+VALUES (@ContractId, @RoomId, @TenantName, @Period, @Amount, @DueDate, @PaidAt, @Status, @Description, GETDATE())";
+
+                        System.Data.SqlClient.SqlParameter[] parameters = {
+                            new System.Data.SqlClient.SqlParameter("@ContractId", DBNull.Value),
+                            new System.Data.SqlClient.SqlParameter("@RoomId", row.RoomId ?? string.Empty),
+                            new System.Data.SqlClient.SqlParameter("@TenantName", row.TenantName ?? string.Empty),
+                            new System.Data.SqlClient.SqlParameter("@Period", period),
+                            new System.Data.SqlClient.SqlParameter("@Amount", row.Amount),
+                            new System.Data.SqlClient.SqlParameter("@DueDate", row.DueDate),
+                            new System.Data.SqlClient.SqlParameter("@PaidAt", row.PaidAt ?? (object)DBNull.Value),
+                            new System.Data.SqlClient.SqlParameter("@Status", (int)row.Status),
+                            new System.Data.SqlClient.SqlParameter("@Description", $"Import từ file - {DateTime.Now:dd/MM/yyyy HH:mm}")
+                        };
+
+                        using (System.Data.SqlClient.SqlCommand command = new System.Data.SqlClient.SqlCommand(query, connection))
+                        {
+                            command.Parameters.AddRange(parameters);
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    catch
+                    {
+                        // Bỏ qua bản ghi lỗi, tiếp tục với bản ghi tiếp theo
+                        continue;
+                    }
+                }
+            }
+        }
+
         private void LoadTransactions()
         {
             transactions.Clear();
@@ -453,8 +760,8 @@ ORDER BY DueDate DESC";
             List<FinanceTransactionRow> rows = query.ToList();
             transactionBindingSource.DataSource = rows;
             lblStatusBar.Text = rows.Count == 0
-                ? "KhÃ´ng cÃ³ giao dá»‹ch nÃ o trong bá»™ lá»c hiá»‡n táº¡i."
-                : $"{rows.Count} giao dá»‹ch Ä‘Æ°á»£c hiá»ƒn thá»‹.";
+                ? "Không có giao dịch nào trong bộ lọc hiện tại."
+                : $"{rows.Count} giao dịch được hiển thị.";
 
             dgvCashflow.Enabled = rows.Count > 0;
             if (rows.Count > 0)
@@ -474,20 +781,20 @@ ORDER BY DueDate DESC";
             decimal overdue = rows.Where(r => r.IsOverdue).Sum(r => r.Amount);
             decimal totalExpected = collected + pending + overdue;
 
-            lblCollectedValue.Text = collected.ToString("N0", vi) + " â‚«";
-            lblCollectedHint.Text = $"ÄÃ£ thu cá»§a {rows.Count(r => r.IsCollected)} hÃ³a Ä‘Æ¡n.";
+            lblCollectedValue.Text = collected.ToString("N0", vi) + " ₫";
+            lblCollectedHint.Text = $"Đã thu của {rows.Count(r => r.IsCollected)} hóa đơn.";
 
-            lblPendingValue.Text = pending.ToString("N0", vi) + " â‚«";
-            lblPendingHint.Text = pending > 0 ? "CÃ²n chá» thanh toÃ¡n." : "KhÃ´ng cÃ²n khoáº£n chá».";
+            lblPendingValue.Text = pending.ToString("N0", vi) + " ₫";
+            lblPendingHint.Text = pending > 0 ? "Còn chờ thanh toán." : "Không còn khoản chờ.";
 
-            lblOverdueValue.Text = overdue.ToString("N0", vi) + " â‚«";
-            lblOverdueHint.Text = overdue > 0 ? $"{rows.Count(r => r.IsOverdue)} hÃ³a Ä‘Æ¡n quÃ¡ háº¡n." : "KhÃ´ng cÃ³ cÃ´ng ná»£ quÃ¡ háº¡n.";
+            lblOverdueValue.Text = overdue.ToString("N0", vi) + " ₫";
+            lblOverdueHint.Text = overdue > 0 ? $"{rows.Count(r => r.IsOverdue)} hóa đơn quá hạn." : "Không có công nợ quá hạn.";
 
             double rate = totalExpected <= 0 ? 0 : (double)(collected / totalExpected) * 100d;
             lblCollectionRateValue.Text = $"{rate:0.#}%";
             lblCollectionRateHint.Text = totalExpected <= 0
                 ? "Chưa có dữ liệu kỳ này."
-                : $"ÄÃ£ thu {collected.ToString("N0", vi)} / {totalExpected.ToString("N0", vi)}.";
+                : $"Đã thu {collected.ToString("N0", vi)} / {totalExpected.ToString("N0", vi)}.";
         }
 
         private void UpdateInsights(IReadOnlyCollection<FinanceTransactionRow> rows)
@@ -579,49 +886,74 @@ ORDER BY DueDate DESC";
         private void ConfigureCashflowColumns()
         {
             dgvCashflow.Columns.Clear();
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
+            
+            // Cấu hình style chung
+            dgvCashflow.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
+            dgvCashflow.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(71, 85, 105);
+            dgvCashflow.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            dgvCashflow.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dgvCashflow.EnableHeadersVisualStyles = false;
+            dgvCashflow.DefaultCellStyle.Font = new Font("Segoe UI", 10F);
+            dgvCashflow.DefaultCellStyle.ForeColor = Color.FromArgb(31, 41, 55);
+            dgvCashflow.DefaultCellStyle.SelectionBackColor = Color.FromArgb(226, 232, 240);
+            dgvCashflow.DefaultCellStyle.SelectionForeColor = Color.FromArgb(31, 41, 55);
+            dgvCashflow.DefaultCellStyle.Padding = new Padding(8, 10, 8, 10);
+            dgvCashflow.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dgvCashflow.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            dgvCashflow.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
+            dgvCashflow.AllowUserToResizeColumns = false;
+            
+            // Cột cố định
+            dgvCashflow.Columns.Add(CreateTextColumn("colRoom", "Phòng", nameof(FinanceTransactionRow.RoomId), 110, maxWidth: 140));
+            dgvCashflow.Columns.Add(CreateTextColumn("colTenant", "Khách thuê", nameof(FinanceTransactionRow.TenantName), 200, true, 220, 320));
+            dgvCashflow.Columns.Add(CreateTextColumn("colDueDate", "Hạn thanh toán", nameof(FinanceTransactionRow.DueDate), 160, maxWidth: 200));
+            dgvCashflow.Columns[2].DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" };
+            dgvCashflow.Columns.Add(CreateTextColumn("colPaidAt", "Thanh toán", nameof(FinanceTransactionRow.PaidAt), 160, maxWidth: 200));
+            dgvCashflow.Columns[3].DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" };
+            dgvCashflow.Columns.Add(CreateTextColumn("colStatus", "Trạng thái", nameof(FinanceTransactionRow.StatusDisplay), 150, maxWidth: 180));
+            dgvCashflow.Columns.Add(CreateTextColumn("colAmount", "Số tiền (đ)", nameof(FinanceTransactionRow.Amount), 140, maxWidth: 160));
+            dgvCashflow.Columns[5].DefaultCellStyle = new DataGridViewCellStyle
             {
-                HeaderText = "Phòng",
-                DataPropertyName = nameof(FinanceTransactionRow.RoomId),
-                Width = 110
-            });
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
+                Format = "N0",
+                Alignment = DataGridViewContentAlignment.MiddleRight
+            };
+        }
+
+        private DataGridViewTextBoxColumn CreateTextColumn(string name, string header, string dataProperty, int width, bool flexible = false, int fillWeight = 150, int? maxWidth = null)
+        {
+            DataGridViewTextBoxColumn column = new DataGridViewTextBoxColumn
             {
-                HeaderText = "Khách thuê",
-                DataPropertyName = nameof(FinanceTransactionRow.TenantName),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-            });
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
+                Name = name,
+                HeaderText = header,
+                DataPropertyName = dataProperty
+            };
+
+            if (flexible)
             {
-                HeaderText = "Hạn thanh toán",
-                DataPropertyName = nameof(FinanceTransactionRow.DueDate),
-                Width = 130,
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" }
-            });
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Thanh toán",
-                DataPropertyName = nameof(FinanceTransactionRow.PaidAt),
-                Width = 130,
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" }
-            });
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Trạng thái",
-                DataPropertyName = nameof(FinanceTransactionRow.StatusDisplay),
-                Width = 110
-            });
-            dgvCashflow.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Sá»‘ tiá»n (â‚«)",
-                DataPropertyName = nameof(FinanceTransactionRow.Amount),
-                Width = 130,
-                DefaultCellStyle = new DataGridViewCellStyle
+                column.MinimumWidth = width;
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                column.FillWeight = fillWeight;
+                column.Resizable = DataGridViewTriState.False;
+                if (maxWidth.HasValue && maxWidth.Value < width)
                 {
-                    Format = "N0",
-                    Alignment = DataGridViewContentAlignment.MiddleRight
+                    column.MinimumWidth = maxWidth.Value;
                 }
-            });
+            }
+            else
+            {
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                int appliedWidth = width;
+                if (maxWidth.HasValue && maxWidth.Value < appliedWidth)
+                {
+                    appliedWidth = maxWidth.Value;
+                }
+                column.Width = appliedWidth;
+                column.MinimumWidth = Math.Min(width, appliedWidth);
+                column.FillWeight = width;
+                column.Resizable = DataGridViewTriState.False;
+            }
+
+            return column;
         }
 
         private ComboBox CreateFilterComboBox(int width)
@@ -715,10 +1047,10 @@ ORDER BY DueDate DESC";
 
             public string StatusDisplay => Status switch
             {
-                PaymentStatus.Completed => "ÄÃ£ thu",
-                PaymentStatus.Pending => "Chá» thu",
-                PaymentStatus.Processing => "Äang xá»­ lÃ½",
-                PaymentStatus.Failed => "Tháº¥t báº¡i",
+                PaymentStatus.Completed => "Đã thu",
+                PaymentStatus.Pending => "Chờ thu",
+                PaymentStatus.Processing => "Đang xử lý",
+                PaymentStatus.Failed => "Thất bại",
                 _ => Status.ToString()
             };
         }

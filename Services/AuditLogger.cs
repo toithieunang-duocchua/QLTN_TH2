@@ -64,6 +64,31 @@ VALUES (
             TryExecute(query, parameters);
         }
 
+        public static void LogInfo(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return;
+            }
+
+            const string query = @"
+INSERT INTO loghoatdong (idNguoiDung, hoatDong, bangTacDong, chiTiet, thoiGian)
+VALUES (
+    NULL,
+    'Thong tin he thong',
+    'system',
+    @Detail,
+    GETDATE()
+)";
+
+            SqlParameter[] parameters =
+            {
+                new SqlParameter("@Detail", message)
+            };
+
+            TryExecute(query, parameters);
+        }
+
         public static void LogActivity(string action, string tableName, int? recordId, string details, string phone = null)
         {
             if (string.IsNullOrWhiteSpace(action) || string.IsNullOrWhiteSpace(tableName))

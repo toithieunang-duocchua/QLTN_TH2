@@ -137,50 +137,27 @@ namespace QLTN.Forms
             roomsGrid.EnableHeadersVisualStyles = false;
             roomsGrid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(65, 65, 65);
             roomsGrid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            roomsGrid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10);
+            roomsGrid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            roomsGrid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             roomsGrid.DefaultCellStyle.BackColor = Color.FromArgb(50, 50, 50);
             roomsGrid.DefaultCellStyle.ForeColor = Color.White;
             roomsGrid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(80, 80, 80);
             roomsGrid.DefaultCellStyle.SelectionForeColor = Color.White;
-            roomsGrid.DefaultCellStyle.Font = new Font("Segoe UI", 10);
+            roomsGrid.DefaultCellStyle.Font = new Font("Segoe UI", 10F);
+            roomsGrid.DefaultCellStyle.Padding = new Padding(8, 10, 8, 10);
+            roomsGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            roomsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            roomsGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
+            roomsGrid.AllowUserToResizeColumns = false;
 
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Mã phòng",
-                DataPropertyName = nameof(RoomItem.RoomCode),
-                Width = 110
-            });
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Tòa",
-                DataPropertyName = nameof(RoomItem.Building),
-                Width = 80
-            });
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Loại phòng",
-                DataPropertyName = nameof(RoomItem.RoomType),
-                Width = 160
-            });
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Trạng thái",
-                DataPropertyName = nameof(RoomItem.Status),
-                Width = 130
-            });
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Giá thuê",
-                DataPropertyName = nameof(RoomItem.Rent),
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "c0" },
-                Width = 120
-            });
-            roomsGrid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                HeaderText = "Ghi chú",
-                DataPropertyName = nameof(RoomItem.Note),
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-            });
+            // Cột cố định
+            roomsGrid.Columns.Add(CreateTextColumn("colRoomCode", "Mã phòng", nameof(RoomItem.RoomCode), 110, maxWidth: 140));
+            roomsGrid.Columns.Add(CreateTextColumn("colBuilding", "Tòa", nameof(RoomItem.Building), 100, maxWidth: 130));
+            roomsGrid.Columns.Add(CreateTextColumn("colRoomType", "Loại phòng", nameof(RoomItem.RoomType), 160, maxWidth: 200));
+            roomsGrid.Columns.Add(CreateTextColumn("colStatus", "Trạng thái", nameof(RoomItem.Status), 150, maxWidth: 180));
+            roomsGrid.Columns.Add(CreateTextColumn("colRent", "Giá thuê", nameof(RoomItem.Rent), 140, maxWidth: 160));
+            roomsGrid.Columns[4].DefaultCellStyle = new DataGridViewCellStyle { Format = "c0", Alignment = DataGridViewContentAlignment.MiddleRight };
+            roomsGrid.Columns.Add(CreateTextColumn("colNote", "Ghi chú", nameof(RoomItem.Note), 200, true, 220, 320));
 
             layout.Controls.Add(roomsGrid, 0, 3);
 
@@ -300,6 +277,43 @@ namespace QLTN.Forms
             public string Status { get; }
             public decimal Rent { get; }
             public string Note { get; }
+        }
+
+        private DataGridViewTextBoxColumn CreateTextColumn(string name, string header, string dataProperty, int width, bool flexible = false, int fillWeight = 150, int? maxWidth = null)
+        {
+            DataGridViewTextBoxColumn column = new DataGridViewTextBoxColumn
+            {
+                Name = name,
+                HeaderText = header,
+                DataPropertyName = dataProperty
+            };
+
+            if (flexible)
+            {
+                column.MinimumWidth = width;
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                column.FillWeight = fillWeight;
+                column.Resizable = DataGridViewTriState.False;
+                if (maxWidth.HasValue && maxWidth.Value < width)
+                {
+                    column.MinimumWidth = maxWidth.Value;
+                }
+            }
+            else
+            {
+                column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                int appliedWidth = width;
+                if (maxWidth.HasValue && maxWidth.Value < appliedWidth)
+                {
+                    appliedWidth = maxWidth.Value;
+                }
+                column.Width = appliedWidth;
+                column.MinimumWidth = Math.Min(width, appliedWidth);
+                column.FillWeight = width;
+                column.Resizable = DataGridViewTriState.False;
+            }
+
+            return column;
         }
     }
 }

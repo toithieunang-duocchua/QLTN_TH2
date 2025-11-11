@@ -16,6 +16,7 @@ using Guna.UI2.WinForms;
 using QLTN.API.VietQR;
 using QLTN.Database;
 using QLTN.Models;
+using QLTN.Services;
 
 namespace QLTN.Forms
 {
@@ -258,7 +259,17 @@ namespace QLTN.Forms
             };
 
             Guna2Button btnCreateInvoice = CreatePrimaryButton("Tạo hóa đơn mới");
-            btnCreateInvoice.Click += (_, __) => MessageBox.Show("Tính năng tạo hóa đơn sẽ được tích hợp với PaymentService sau khi cấu hình VietQR.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnCreateInvoice.Click += (_, __) =>
+            {
+                using (FormCreateInvoice form = new FormCreateInvoice())
+                {
+                    if (form.ShowDialog(this) == DialogResult.OK)
+                    {
+                        LoadPaymentsFromDatabase();
+                        ApplyFiltersAndBind();
+                    }
+                }
+            };
             actions.Controls.Add(btnCreateInvoice);
 
             Guna2Button btnOpenConfig = CreateSecondaryButton("Cấu hình VietQR");
@@ -470,6 +481,35 @@ namespace QLTN.Forms
             overrideAccountNumber = txtAccountNumber?.Text?.Trim() ?? string.Empty;
             overrideBankCode = txtBankCode?.Text?.Trim().ToUpperInvariant() ?? string.Empty;
             UpdateAccountInfoHint();
+            
+            // Tự động lưu vào database khi người dùng nhập
+            SaveAccountInfoToDatabase();
+        }
+
+        private void SaveAccountInfoToDatabase()
+        {
+            if (string.IsNullOrWhiteSpace(overrideAccountName) || string.IsNullOrWhiteSpace(overrideAccountNumber))
+            {
+                return; // Chưa đủ thông tin để lưu
+            }
+
+            try
+            {
+                VietQRConfigService.UpdateAccountInfo(
+                    accountName: overrideAccountName,
+                    accountNo: overrideAccountNumber,
+                    bankCode: overrideBankCode,
+                    acqId: overrideBankCode
+                );
+                
+                // Clear cache để load lại từ database
+                cachedVietQrConfig = null;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Payment] Không thể lưu cấu hình VietQR: {ex.Message}");
+                // Không hiển thị lỗi cho người dùng vì đây là auto-save
+            }
         }
 
         private void PrefillAccountInputs()

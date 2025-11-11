@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -127,14 +128,14 @@ namespace QLTN.Forms
             Guna2Panel card = new Guna2Panel
             {
                 Width = 500, // Initial width, sẽ được update bởi UpdateCardWidths
-                Height = 155, // Tăng height để hiển thị đủ nội dung
+                MinimumSize = new Size(0, 200),
                 BorderRadius = 12,
                 FillColor = Color.White,
                 BorderThickness = 1,
                 BorderColor = Color.FromArgb(229, 231, 235),
                 Margin = new Padding(0, 0, ColumnSpacing, ColumnSpacing),
                 Tag = house,
-                AutoSize = false // QUAN TRỌNG: Tắt AutoSize để card scale theo width!
+                AutoSize = false
             };
             card.ShadowDecoration.Enabled = true;
             card.ShadowDecoration.Depth = 6;
@@ -151,122 +152,550 @@ namespace QLTN.Forms
                 card.BorderColor = Color.FromArgb(229, 231, 235);
             };
 
-            TableLayoutPanel layout = new TableLayoutPanel
+            // Main layout: 3 cột - [Ảnh | Thông tin | Buttons]
+            TableLayoutPanel mainLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                Padding = new Padding(18, 16, 18, 16),
+                AutoSize = false
+            };
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F)); // Avatar column - giảm xuống
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F)); // Thông tin column - chiếm phần còn lại
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F)); // Buttons column - giảm xuống
+
+            // ========== CỘT 1: AVATAR ==========
+            Panel avatarPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 12, 0)
+            };
+            
+            Guna2Panel avatarContainer = new Guna2Panel
+            {
+                Size = new Size(110, 110),
+                Location = new Point(0, 0),
+                BorderRadius = 8,
+                BorderThickness = 2,
+                BorderColor = Color.FromArgb(229, 231, 235),
+                FillColor = Color.FromArgb(243, 244, 246),
+                Tag = house,
+                Cursor = Cursors.Hand
+            };
+            
+            PictureBox avatar = new PictureBox
+            {
+                Size = new Size(106, 106),
+                Location = new Point(2, 2),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.Transparent,
+                Tag = house,
+                Cursor = Cursors.Hand
+            };
+            
+            // Icon mặc định và icon upload
+            Image defaultImageIcon = CreateImageIcon();
+            Image uploadIcon = CreateUploadIcon();
+            bool isDragging = false;
+            bool isHovering = false;
+            
+            // Load avatar nếu có
+            LoadHouseAvatar(avatar, house, defaultImageIcon);
+            
+            // Hàm kiểm tra xem có ảnh thật không
+            Func<bool> hasRealImage = () =>
+            {
+                return avatar.Image != null && avatar.Image != defaultImageIcon && avatar.Image != uploadIcon;
+            };
+            
+            // Custom paint để vẽ hình vuông với góc bo tròn
+            avatar.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                
+                Rectangle rect = new Rectangle(0, 0, avatar.Width, avatar.Height);
+                
+                if (hasRealImage())
+                {
+                    // Vẽ ảnh thật
+                    using (GraphicsPath path = new GraphicsPath())
+                    {
+                        int radius = 6;
+                        path.AddArc(rect.X, rect.Y, radius * 2, radius * 2, 180, 90);
+                        path.AddArc(rect.Right - radius * 2, rect.Y, radius * 2, radius * 2, 270, 90);
+                        path.AddArc(rect.Right - radius * 2, rect.Bottom - radius * 2, radius * 2, radius * 2, 0, 90);
+                        path.AddArc(rect.X, rect.Bottom - radius * 2, radius * 2, radius * 2, 90, 90);
+                        path.CloseAllFigures();
+                        
+                        e.Graphics.SetClip(path);
+                        e.Graphics.DrawImage(avatar.Image, rect);
+                        e.Graphics.ResetClip();
+                    }
+                }
+                else
+                {
+                    // Vẽ icon
+                    Image iconToDraw = (isDragging || isHovering) ? uploadIcon : defaultImageIcon;
+                    
+                    if (iconToDraw != null)
+                    {
+                        int iconSize = 64;
+                        int x = (rect.Width - iconSize) / 2;
+                        int y = (rect.Height - iconSize) / 2;
+                        e.Graphics.DrawImage(iconToDraw, x, y, iconSize, iconSize);
+                    }
+                }
+            };
+            
+            // Hover effect
+            EventHandler handleMouseEnter = (s, e) =>
+            {
+                if (!hasRealImage())
+                {
+                    isHovering = true;
+                    avatar.Invalidate();
+                }
+            };
+
+            EventHandler handleMouseLeave = (s, e) =>
+            {
+                if (!hasRealImage())
+                {
+                    isHovering = false;
+                    avatar.Invalidate();
+                }
+            };
+
+            avatarContainer.MouseEnter += handleMouseEnter;
+            avatarContainer.MouseLeave += handleMouseLeave;
+            avatar.MouseEnter += handleMouseEnter;
+            avatar.MouseLeave += handleMouseLeave;
+            
+            // Click để upload
+            avatar.Click += (s, e) => UploadHouseAvatar(avatar, house, defaultImageIcon);
+            avatarContainer.Click += (s, e) => UploadHouseAvatar(avatar, house, defaultImageIcon);
+            
+            // Drag & Drop
+            avatar.AllowDrop = true;
+            avatarContainer.AllowDrop = true;
+            
+            DragEventHandler handleDragEnter = (s, e) =>
+            {
+                if (e.Data.GetDataPresent(DataFormats.FileDrop))
+                {
+                    e.Effect = DragDropEffects.Copy;
+                    isDragging = true;
+                    avatar.Invalidate();
+                }
+            };
+            
+            EventHandler handleDragLeave = (s, e) =>
+            {
+                isDragging = false;
+                avatar.Invalidate();
+            };
+            
+            DragEventHandler handleDragDrop = (s, e) =>
+            {
+                isDragging = false;
+                if (e.Data.GetDataPresent(DataFormats.FileDrop))
+                {
+                    string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
+                    if (files.Length > 0)
+                    {
+                        string filePath = files[0];
+                        if (IsImageFile(filePath))
+                        {
+                            SaveHouseAvatar(avatar, house, filePath, defaultImageIcon);
+                        }
+                    }
+                }
+                avatar.Invalidate();
+            };
+            
+            avatar.DragEnter += handleDragEnter;
+            avatar.DragLeave += handleDragLeave;
+            avatar.DragDrop += handleDragDrop;
+
+            avatarContainer.DragEnter += handleDragEnter;
+            avatarContainer.DragLeave += handleDragLeave;
+            avatarContainer.DragDrop += handleDragDrop;
+            
+            avatarContainer.Controls.Add(avatar);
+            avatarPanel.Controls.Add(avatarContainer);
+
+            // ========== CỘT 2: THÔNG TIN ==========
+            TableLayoutPanel contentLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 5,
+                AutoSize = false,
+                Margin = new Padding(0, 0, 12, 0)
+            };
+            contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Tên nhà
+            contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Địa chỉ
+            contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Thông số
+            contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Ngày tạo/cập nhật
+            contentLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // Spacer để kéo giãn
+
+            int row = 0;
+
+            // Tên nhà - có thể wrap text
+            Label lblName = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chưa đặt tên)" : house.Name,
+                Font = new Font("Segoe UI Semibold", 15F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(31, 41, 55),
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 8),
+                TextAlign = ContentAlignment.TopLeft,
+                MaximumSize = new Size(0, 0) // Không giới hạn chiều cao để wrap
+            };
+            contentLayout.Controls.Add(lblName, 0, row++);
+
+            // Địa chỉ với label - có thể wrap
+            TableLayoutPanel addressPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(20, 18, 20, 18),
-                AutoSize = false // Tắt AutoSize
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            // Thông tin nhà bên trái
-            TableLayoutPanel infoLayout = new TableLayoutPanel
-            {
-                ColumnCount = 1,
-                RowCount = 3,
-                Dock = DockStyle.Fill,
-                AutoSize = false,
-                Margin = new Padding(0)
-            };
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            infoLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            Label lblName = new Label
-            {
-                Text = string.IsNullOrWhiteSpace(house.Name) ? "(Chưa đặt tên)" : house.Name,
-                Font = new Font("Segoe UI Semibold", 14F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(31, 41, 55),
                 AutoSize = true,
-                Dock = DockStyle.Top,
                 Margin = new Padding(0, 0, 0, 8)
             };
-
+            addressPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); // Label "Địa chỉ:"
+            addressPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F)); // Địa chỉ text
+            
+            Label lblAddressLabel = new Label
+            {
+                Text = "Địa chỉ:",
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(75, 85, 99),
+                AutoSize = true,
+                Margin = new Padding(0, 0, 5, 0),
+                TextAlign = ContentAlignment.TopLeft
+            };
             Label lblAddress = new Label
             {
-                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chưa cập nhật địa chỉ." : house.Address,
-                Font = new Font("Segoe UI", 10.2F, FontStyle.Regular),
+                Text = string.IsNullOrWhiteSpace(house.Address) ? "Chưa cập nhật địa chỉ" : house.Address,
+                Font = new Font("Segoe UI", 9.5F),
                 ForeColor = Color.FromArgb(107, 114, 128),
-                AutoEllipsis = true,
-                AutoSize = true,
-                Dock = DockStyle.Top,
-                Margin = new Padding(0, 0, 0, 8)
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0),
+                TextAlign = ContentAlignment.TopLeft,
+                MaximumSize = new Size(0, 0) // Không giới hạn chiều cao để wrap
             };
+            addressPanel.Controls.Add(lblAddressLabel, 0, 0);
+            addressPanel.Controls.Add(lblAddress, 1, 0);
+            contentLayout.Controls.Add(addressPanel, 0, row++);
 
-            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m²" : "Chưa rõ diện tích";
-            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tầng" : "Chưa rõ số tầng";
+            // Thông số: Diện tích, Tầng, Phòng - có thể wrap
+            string areaPart = house.Area.HasValue ? $"{house.Area:#,##0.##} m²" : "Chưa rõ";
+            string floorPart = house.FloorCount.HasValue ? $"{house.FloorCount} tầng" : "Chưa rõ";
             string roomPart = house.RoomCount > 0 ? $"{house.RoomCount} phòng" : "Chưa có phòng";
-
-            Label lblMeta = new Label
+            
+            Label lblSpecs = new Label
             {
-                Text = $"{areaPart} - {floorPart} - {roomPart}",
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
+                Text = $"Diện tích: {areaPart} | Tầng: {floorPart} | Phòng: {roomPart}",
+                Font = new Font("Segoe UI", 9F),
                 ForeColor = Color.FromArgb(148, 163, 184),
-                AutoSize = true,
-                Dock = DockStyle.Top,
-                Margin = new Padding(0)
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 8),
+                TextAlign = ContentAlignment.TopLeft,
+                MaximumSize = new Size(0, 0) // Không giới hạn chiều cao để wrap
             };
+            contentLayout.Controls.Add(lblSpecs, 0, row++);
 
-            infoLayout.Controls.Add(lblName, 0, 0);
-            infoLayout.Controls.Add(lblAddress, 0, 1);
-            infoLayout.Controls.Add(lblMeta, 0, 2);
+            // Ngày tạo/cập nhật - có thể wrap
+            string createdDate = house.CreatedAt != DateTime.MinValue 
+                ? house.CreatedAt.ToString("dd/MM/yyyy") 
+                : "Chưa có";
+            string updatedDate = house.UpdatedAt.HasValue 
+                ? house.UpdatedAt.Value.ToString("dd/MM/yyyy") 
+                : "Chưa cập nhật";
+            
+            Label lblDates = new Label
+            {
+                Text = $"Ngày tạo: {createdDate} | Cập nhật: {updatedDate}",
+                Font = new Font("Segoe UI", 8.5F),
+                ForeColor = Color.FromArgb(156, 163, 175),
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 0, 0),
+                TextAlign = ContentAlignment.TopLeft,
+                MaximumSize = new Size(0, 0) // Không giới hạn chiều cao để wrap
+            };
+            contentLayout.Controls.Add(lblDates, 0, row++);
+            
+            // Spacer để kéo giãn
+            Panel spacer = new Panel { Dock = DockStyle.Fill };
+            contentLayout.Controls.Add(spacer, 0, row++);
 
-            // Các button bên phải
-            FlowLayoutPanel actionColumn = new FlowLayoutPanel
+            // ========== CỘT 3: BUTTONS (xếp dọc) ==========
+            FlowLayoutPanel buttonPanel = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(16, 0, 0, 0),
-                Padding = new Padding(0),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                Dock = DockStyle.Top,
+                Margin = new Padding(0)
             };
 
             Guna2Button btnRooms = CreatePrimaryButton("Xem phòng");
             btnRooms.Tag = house;
             btnRooms.Click += (_, __) => NavigateToRooms(house);
+            btnRooms.Size = new Size(110, 36);
+            btnRooms.Margin = new Padding(0, 0, 0, 8);
 
             Guna2Button btnEdit = CreateOutlineButton("Chỉnh sửa");
             btnEdit.Tag = house;
             btnEdit.Click += (_, __) => OpenEditPopup(house);
+            btnEdit.Size = new Size(110, 36);
+            btnEdit.Margin = new Padding(0, 0, 0, 8);
 
             Guna2Button btnDelete = CreateSecondaryButton("Xóa", Color.FromArgb(239, 68, 68), Color.White);
             btnDelete.Tag = house;
             btnDelete.Click += (_, __) => DeleteHouse(house);
+            btnDelete.Size = new Size(110, 36);
 
-            actionColumn.Controls.Add(btnRooms);
-            actionColumn.Controls.Add(btnEdit);
-            actionColumn.Controls.Add(btnDelete);
+            buttonPanel.Controls.Add(btnRooms);
+            buttonPanel.Controls.Add(btnEdit);
+            buttonPanel.Controls.Add(btnDelete);
 
-            layout.Controls.Add(infoLayout, 0, 0);
-            layout.Controls.Add(actionColumn, 1, 0);
+            // Thêm vào mainLayout
+            mainLayout.Controls.Add(avatarPanel, 0, 0);
+            mainLayout.Controls.Add(contentLayout, 1, 0);
+            mainLayout.Controls.Add(buttonPanel, 2, 0);
 
-            card.Controls.Add(layout);
-
-            void AdjustButtonWidths()
+            card.Controls.Add(mainLayout);
+            
+            // Tính toán chiều cao tự động sau khi layout xong
+            void UpdateCardHeight()
             {
-                // Button width tỉ lệ với card width
-                int cardWidth = card.Width;
-                int targetWidth = Math.Max(120, Math.Min(200, cardWidth / 4));
-                
-                int index = 0;
-                foreach (Guna2Button button in actionColumn.Controls.OfType<Guna2Button>())
+                try
                 {
-                    button.Width = targetWidth;
-                    button.Margin = index == 0 ? new Padding(0, 0, 0, 8) : new Padding(0, 8, 0, 0);
-                    index++;
+                    if (card.IsDisposed || card.Width <= 0) return;
+                    
+                    mainLayout.PerformLayout();
+                    Application.DoEvents();
+                    
+                    int minHeight = Math.Max(160, avatarContainer.Height + 36);
+                    int contentHeight = contentLayout.Height > 0 ? contentLayout.Height : minHeight;
+                    int buttonHeight = buttonPanel.Height > 0 ? buttonPanel.Height : minHeight;
+                    int calculatedHeight = Math.Max(minHeight, Math.Max(contentHeight, buttonHeight) + 36);
+                    
+                    if (card.Height != calculatedHeight && calculatedHeight > 0)
+                    {
+                        card.Height = calculatedHeight;
+                    }
+                }
+                catch
+                {
+                    // Bỏ qua lỗi để tránh throw exception
                 }
             }
-
-            card.SizeChanged += (_, __) => AdjustButtonWidths();
-            AdjustButtonWidths();
+            
+            // Tính toán chiều cao khi card được resize (chỉ khi width thay đổi)
+            int lastWidth = 0;
+            card.SizeChanged += (s, e) =>
+            {
+                try
+                {
+                    if (card.Width != lastWidth && card.Width > 0 && !card.IsDisposed)
+                    {
+                        lastWidth = card.Width;
+                        UpdateCardHeight();
+                    }
+                }
+                catch
+                {
+                    // Bỏ qua lỗi
+                }
+            };
+            
+            // Tính toán chiều cao ban đầu
+            card.Load += (s, e) => UpdateCardHeight();
 
             return card;
+        }
+
+        private void LoadHouseAvatar(PictureBox avatar, House house, Image defaultIcon)
+        {
+            try
+            {
+                // Tìm ảnh trong thư mục Images/Houses/{houseId}.jpg hoặc .png
+                string imageDir = Path.Combine(Application.StartupPath, "Images", "Houses");
+                if (!Directory.Exists(imageDir))
+                {
+                    Directory.CreateDirectory(imageDir);
+                }
+
+                string[] extensions = { ".jpg", ".jpeg", ".png", ".bmp" };
+                string imagePath = null;
+
+                foreach (string ext in extensions)
+                {
+                    string path = Path.Combine(imageDir, $"{house.Id}{ext}");
+                    if (File.Exists(path))
+                    {
+                        imagePath = path;
+                        break;
+                    }
+                }
+
+                if (imagePath != null && File.Exists(imagePath))
+                {
+                    avatar.Image?.Dispose();
+                    avatar.Image = Image.FromFile(imagePath);
+                }
+                else
+                {
+                    // Hiển thị icon mặc định
+                    avatar.Image = defaultIcon;
+                }
+            }
+            catch
+            {
+                avatar.Image = defaultIcon;
+            }
+        }
+
+        private Image CreateImageIcon()
+        {
+            // Icon hình ảnh mặc định
+            Bitmap bmp = new Bitmap(64, 64);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                
+                // Vẽ hình chữ nhật (khung ảnh)
+                using (Pen pen = new Pen(Color.FromArgb(148, 163, 184), 2))
+                {
+                    Rectangle rect = new Rectangle(8, 12, 48, 36);
+                    g.DrawRectangle(pen, rect);
+                    
+                    // Vẽ tam giác nhỏ (góc trên trái - như ảnh được gấp)
+                    Point[] triangle = new Point[]
+                    {
+                        new Point(8, 12),
+                        new Point(20, 12),
+                        new Point(8, 24)
+                    };
+                    g.FillPolygon(new SolidBrush(Color.FromArgb(148, 163, 184)), triangle);
+                }
+                
+                // Vẽ đường kẻ ngang (như ảnh)
+                using (Pen pen = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+                {
+                    g.DrawLine(pen, 16, 28, 48, 28);
+                    g.DrawLine(pen, 16, 34, 40, 34);
+                }
+            }
+            return bmp;
+        }
+
+        private Image CreateUploadIcon()
+        {
+            // Icon upload (mũi tên lên trong khung)
+            Bitmap bmp = new Bitmap(64, 64);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                
+                // Vẽ khung
+                using (Pen pen = new Pen(Color.FromArgb(59, 130, 246), 2))
+                {
+                    Rectangle rect = new Rectangle(12, 8, 40, 30);
+                    g.DrawRectangle(pen, rect);
+                }
+                
+                // Vẽ mũi tên lên
+                using (Pen pen = new Pen(Color.FromArgb(59, 130, 246), 3))
+                using (Brush brush = new SolidBrush(Color.FromArgb(59, 130, 246)))
+                {
+                    // Thân mũi tên
+                    g.DrawLine(pen, 32, 20, 32, 38);
+                    
+                    // Đầu mũi tên (tam giác)
+                    Point[] arrowHead = new Point[]
+                    {
+                        new Point(32, 12),
+                        new Point(26, 20),
+                        new Point(38, 20)
+                    };
+                    g.FillPolygon(brush, arrowHead);
+                }
+            }
+            return bmp;
+        }
+
+        private bool IsImageFile(string filePath)
+        {
+            string ext = Path.GetExtension(filePath).ToLower();
+            return ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".bmp" || ext == ".gif";
+        }
+
+        private void SaveHouseAvatar(PictureBox avatar, House house, string sourcePath, Image defaultIcon)
+        {
+            try
+            {
+                string imageDir = Path.Combine(Application.StartupPath, "Images", "Houses");
+                if (!Directory.Exists(imageDir))
+                {
+                    Directory.CreateDirectory(imageDir);
+                }
+
+                string extension = Path.GetExtension(sourcePath).ToLower();
+                string destPath = Path.Combine(imageDir, $"{house.Id}{extension}");
+
+                // Xóa ảnh cũ nếu có
+                string[] oldExtensions = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
+                foreach (string ext in oldExtensions)
+                {
+                    string oldPath = Path.Combine(imageDir, $"{house.Id}{ext}");
+                    if (File.Exists(oldPath) && oldPath != destPath)
+                    {
+                        File.Delete(oldPath);
+                    }
+                }
+
+                // Copy ảnh mới
+                File.Copy(sourcePath, destPath, true);
+                
+                // Load ảnh mới
+                avatar.Image?.Dispose();
+                avatar.Image = Image.FromFile(destPath);
+                avatar.Invalidate();
+                
+                MessageBox.Show("Đã cập nhật ảnh nhà thành công!", "Thành công", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể cập nhật ảnh.\nChi tiết: {ex.Message}", "Lỗi",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void UploadHouseAvatar(PictureBox avatar, House house, Image defaultIcon)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Filter = "Image Files|*.jpg;*.jpeg;*.png;*.bmp;*.gif";
+                ofd.Title = "Chọn ảnh cho nhà";
+                
+                if (ofd.ShowDialog() == DialogResult.OK)
+                {
+                    SaveHouseAvatar(avatar, house, ofd.FileName, defaultIcon);
+                }
+            }
         }
 
         private static Guna2Button CreatePrimaryButton(string text)
@@ -544,18 +973,26 @@ namespace QLTN.Forms
                 return;
             }
 
-            // Láº¥y chiá»u rá»™ng THá»°C Táº¾ cá»§a container
+            // Lấy chiều rộng THỰC TẾ của container
             int containerWidth = flowLayoutHouses.ClientSize.Width;
             int paddingTotal = flowLayoutHouses.Padding.Horizontal;
             int availableWidth = containerWidth - paddingTotal;
 
-            // CÔNG THỨC ĐƠN GIẢN: Chia đều cho 2 cards
-            // 2 cards chiếm HẾT chiều ngang
+            // Tính toán width để 2 cards chiếm hết không gian, không để trống
             // targetWidth = (availableWidth - spacing giữa 2 cards) / 2
             int targetWidth = (availableWidth - ColumnSpacing) / Columns;
-
-            // DEBUG
-            System.Diagnostics.Debug.WriteLine($"Container: {containerWidth}px, Available: {availableWidth}px, CardWidth: {targetWidth}px");
+            
+            // Đảm bảo card không quá nhỏ (tối thiểu 380px cho responsive)
+            // Nhưng ưu tiên chiếm hết không gian
+            targetWidth = Math.Max(380, targetWidth);
+            
+            // Đảm bảo tổng width của 2 cards + spacing không vượt quá availableWidth
+            int totalCardsWidth = (targetWidth * Columns) + ColumnSpacing;
+            if (totalCardsWidth > availableWidth && availableWidth > 0)
+            {
+                // Nếu vượt quá, điều chỉnh lại để vừa khít
+                targetWidth = (availableWidth - ColumnSpacing) / Columns;
+            }
 
             flowLayoutHouses.SuspendLayout();
             
@@ -564,7 +1001,6 @@ namespace QLTN.Forms
             {
                 if (control is Guna2Panel panel)
                 {
-                    // Luôn dùng targetWidth - KHÔNG giới hạn
                     panel.Width = targetWidth;
 
                     // Margin: Card trái có margin phải, card phải không có
@@ -589,8 +1025,10 @@ namespace QLTN.Forms
                 return;
             }
 
+            // Chỉ ẩn scrollbar ngang, giữ scrollbar dọc để cuộn xuống khi có nhiều house
             ShowScrollBar(flowLayoutHouses.Handle, SB_HORZ, false);
-            ShowScrollBar(flowLayoutHouses.Handle, SB_VERT, false);
+            // Giữ scrollbar dọc để có thể cuộn xuống
+            // ShowScrollBar(flowLayoutHouses.Handle, SB_VERT, true);
         }
 
         private const int SB_HORZ = 0;
@@ -625,4 +1063,3 @@ namespace QLTN.Forms
         }
     }
 }
-

@@ -2,23 +2,35 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using QLTN.Database;
+using QLTN.Services;
 
 namespace QLTN.Forms
 {
     public partial class FormEditContract : Form
     {
+        private readonly ContractService contractService = new ContractService();
+        private readonly RoomService roomService = new RoomService();
+        private readonly HouseService houseService = new HouseService();
         private bool isEditMode = false;
-        private string currentContractCode;
+        private int? contractId;
+        private ContractService.ContractDetail contractDetail;
 
-        public FormEditContract()
+        public FormEditContract(int? contractId = null)
         {
+            this.contractId = contractId;
             InitializeComponent();
             SetupInitialState();
+            if (contractId.HasValue)
+            {
+                LoadContractFromDatabase(contractId.Value);
+            }
         }
 
         private void SetupInitialState()
@@ -33,6 +45,66 @@ namespace QLTN.Forms
             
             // Ban đầu nút Save và Cancel bị ẩn
             guna2Button3.Visible = false;
+
+            // Load danh sách phòng
+            LoadRooms();
+        }
+
+        private void LoadRooms()
+        {
+            try
+            {
+                guna2ComboBox1.Items.Clear();
+                var houses = houseService.GetAllHouses();
+                foreach (var house in houses)
+                {
+                    var rooms = roomService.GetRoomsByHouse(house.Id);
+                    foreach (var room in rooms)
+                    {
+                        guna2ComboBox1.Items.Add($"{room.Code} - {house.Name}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể tải danh sách phòng: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void LoadContractFromDatabase(int id)
+        {
+            try
+            {
+                contractDetail = contractService.GetContractById(id);
+                if (contractDetail == null)
+                {
+                    MessageBox.Show("Không tìm thấy hợp đồng.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                // Load thông tin hợp đồng
+                guna2TextBox1.Text = contractDetail.ContractCode;
+                guna2ComboBox1.Text = contractDetail.RoomCode;
+                guna2DateTimePicker1.Value = DateTime.Now; // Ngày ký
+                guna2DateTimePicker3.Value = contractDetail.StartDate; // Ngày bắt đầu
+                guna2DateTimePicker2.Value = contractDetail.EndDate; // Ngày kết thúc
+                guna2TextBox2.Text = contractDetail.RoomRent.ToString("N0"); // Giá thuê
+                guna2TextBox3.Text = contractDetail.Deposit.ToString("N0"); // Tiền cọc
+                guna2TextBox8.Text = contractDetail.Notes; // Ghi chú
+
+                // Load thông tin người thuê
+                guna2TextBox4.Text = contractDetail.TenantName;
+                guna2TextBox5.Text = contractDetail.TenantCCCD;
+
+                // Load thông tin người cho thuê (có thể lấy từ cấu hình hoặc database)
+                // Tạm thời để trống hoặc lấy từ cấu hình hệ thống
+                guna2TextBox6.Text = "Quản lý nhà trọ"; // Có thể lấy từ cấu hình
+                guna2TextBox7.Text = ""; // CCCD người cho thuê
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể tải thông tin hợp đồng: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void SetControlReadOnly(bool readOnly)
@@ -64,8 +136,6 @@ namespace QLTN.Forms
 
         public void LoadContractData(string contractCode, string customer, string startDate, string endDate, string room, string status)
         {
-            currentContractCode = contractCode;
-            
             // Load thông tin hợp đồng
             guna2TextBox1.Text = contractCode;
             guna2ComboBox1.Text = room;
@@ -109,19 +179,67 @@ namespace QLTN.Forms
             {
                 try
                 {
-                    // TODO: Save contract data to database
-                    MessageBox.Show("Lưu hợp đồng thành công!", "Thông báo", 
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    
-                    // Thoát khỏi chế độ chỉnh sửa
-                    isEditMode = false;
-                    SetControlReadOnly(true);
-                    
-                    // Ẩn nút Lưu, hiện nút Sửa
-                    guna2Button1.Visible = true;
-                    guna2Button2.Text = "Quay lại";
-                    guna2Button2.BackColor = Color.FromArgb(149, 165, 166);
-                    guna2Button3.Visible = false;
+                    if (!contractId.HasValue)
+                    {
+                        MessageBox.Show("Không tìm thấy hợp đồng để cập nhật.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+
+                    // Parse dữ liệu
+                    DateTime startDate = guna2DateTimePicker3.Value;
+                    DateTime endDate = guna2DateTimePicker2.Value;
+                    decimal deposit = 0;
+                    if (decimal.TryParse(guna2TextBox3.Text.Replace(",", "").Replace(".", ""), out decimal depositValue))
+                    {
+                        deposit = depositValue;
+                    }
+
+                    string notes = guna2TextBox8.Text?.Trim() ?? string.Empty;
+
+                    // Lấy roomId từ roomCode nếu có thay đổi
+                    int? roomId = null;
+                    if (!string.IsNullOrWhiteSpace(guna2ComboBox1.Text))
+                    {
+                        string roomCode = guna2ComboBox1.Text.Split('-')[0].Trim();
+                        var room = roomService.GetRoomByCode(roomCode);
+                        if (room != null)
+                        {
+                            roomId = room.Id;
+                        }
+                    }
+
+                    // Lưu vào database
+                    bool success = contractService.UpdateContract(
+                        contractId.Value,
+                        startDate,
+                        endDate,
+                        deposit,
+                        notes,
+                        roomId
+                    );
+
+                    if (success)
+                    {
+                        MessageBox.Show("Lưu hợp đồng thành công!", "Thông báo", 
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        
+                        // Reload dữ liệu từ database
+                        LoadContractFromDatabase(contractId.Value);
+                        
+                        // Thoát khỏi chế độ chỉnh sửa
+                        isEditMode = false;
+                        SetControlReadOnly(true);
+                        
+                        // Ẩn nút Lưu, hiện nút Sửa
+                        guna2Button1.Visible = true;
+                        guna2Button2.Text = "Quay lại";
+                        guna2Button2.BackColor = Color.FromArgb(149, 165, 166);
+                        guna2Button3.Visible = false;
+                    }
+                    else
+                    {
+                        MessageBox.Show("Không thể cập nhật hợp đồng.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -141,8 +259,11 @@ namespace QLTN.Forms
                 
                 if (result == DialogResult.Yes)
                 {
-                    // Reload data - có thể reload từ database
-                    // LoadContractData(currentContractCode, ...);
+                    // Reload data từ database
+                    if (contractId.HasValue)
+                    {
+                        LoadContractFromDatabase(contractId.Value);
+                    }
                     
                     isEditMode = false;
                     SetControlReadOnly(true);

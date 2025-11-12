@@ -517,9 +517,24 @@ namespace QLTN.Forms
                     // Bỏ qua lỗi
                 }
             };
-            
-            // Tính toán chiều cao ban đầu
-            card.Load += (s, e) => UpdateCardHeight();
+
+            // Tính toán chiều cao ban đầu ngay khi control sẵn sàng
+            void EnsureInitialHeight()
+            {
+                if (!card.IsDisposed)
+                {
+                    UpdateCardHeight();
+                }
+            }
+
+            if (card.IsHandleCreated)
+            {
+                EnsureInitialHeight();
+            }
+            else
+            {
+                card.HandleCreated += (_, __) => EnsureInitialHeight();
+            }
 
             return card;
         }

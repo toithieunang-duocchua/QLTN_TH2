@@ -27,6 +27,7 @@ namespace QLTN.Forms
         private readonly UserService userService = new UserService();
 
         private ToolTip uiTip;
+        private Panel containerPanel;
         private Panel mainPanel;
         private Label titleLabel;
         private Label nameLabel;
@@ -128,7 +129,7 @@ namespace QLTN.Forms
             if (TopLevel)
             {
                 Size = TargetFormSize;
-                MinimumSize = TargetFormSize;
+                MinimumSize = new Size(1024, 576);
                 StartPosition = FormStartPosition.CenterScreen;
                 FormBorderStyle = FormBorderStyle.Sizable;
                 MaximizeBox = true;
@@ -139,16 +140,35 @@ namespace QLTN.Forms
 
         private void SetupControls()
         {
+            // Tạo panel container với Dock = Fill và Padding
+            containerPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(0, 40, 0, 40),
+                AutoScroll = true,
+                BackColor = Color.Transparent
+            };
+            Controls.Add(containerPanel);
+
             mainPanel = CreateAuthFrostedPanel(new Size(420, 100), 20, PanelFillTop, PanelFillBottom, PanelBorderColor);
             mainPanel.Anchor = AnchorStyles.None;
             mainPanel.AutoSize = false;
             mainPanel.MinimumSize = new Size(420, 100);
-            mainPanel.MaximumSize = new Size(420, (int)(ClientSize.Height * 0.95));
-            Controls.Add(mainPanel);
+            UpdateMainPanelMaxSize();
+            containerPanel.Controls.Add(mainPanel);
             
-            // Căn giữa panel khi form resize
+            // Căn giữa panel khi form hoặc container resize
             CenterMainPanel();
-            Resize += (s, e) => CenterMainPanel();
+            Resize += (s, e) => 
+            {
+                UpdateMainPanelMaxSize();
+                CenterMainPanel();
+            };
+            containerPanel.Resize += (s, e) =>
+            {
+                UpdateMainPanelMaxSize();
+                CenterMainPanel();
+            };
 
             titleLabel = new Label
             {
@@ -579,12 +599,24 @@ namespace QLTN.Forms
             CenterMainPanel();
         }
 
+        private void UpdateMainPanelMaxSize()
+        {
+            if (mainPanel == null || containerPanel == null) return;
+            int availableHeight = containerPanel.ClientSize.Height - containerPanel.Padding.Top - containerPanel.Padding.Bottom;
+            mainPanel.MaximumSize = new Size(420, (int)(availableHeight * 0.95));
+        }
+
         private void CenterMainPanel()
         {
-            if (mainPanel == null) return;
+            if (mainPanel == null || containerPanel == null) return;
             
-            int x = Math.Max((ClientSize.Width - mainPanel.Width) / 2, 0);
-            int y = Math.Max((ClientSize.Height - mainPanel.Height) / 2, 0);
+            int containerWidth = containerPanel.ClientSize.Width;
+            int containerHeight = containerPanel.ClientSize.Height;
+            int paddingTop = containerPanel.Padding.Top;
+            int paddingBottom = containerPanel.Padding.Bottom;
+            
+            int x = Math.Max((containerWidth - mainPanel.Width) / 2, 0);
+            int y = Math.Max((containerHeight - paddingTop - paddingBottom - mainPanel.Height) / 2 + paddingTop, paddingTop);
             mainPanel.Location = new Point(x, y);
         }
 
